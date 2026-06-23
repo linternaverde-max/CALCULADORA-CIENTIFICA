@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../utils/calculator_state.dart';
 import '../utils/theme_manager.dart';
 import 'scientific_screen.dart';
@@ -17,6 +18,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final CalculatorState _state = CalculatorState();
   late TabController _tabController;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  static const String privacyPolicyUrl = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+    defaultValue: 'https://solutionsfactorystudio.com/privacidad',
+  );
+  static const String termsAndConditionsUrl = String.fromEnvironment(
+    'TERMS_AND_CONDITIONS_URL',
+    defaultValue: 'https://solutionsfactorystudio.com/rerminos',
+  );
 
   @override
   void initState() {
@@ -407,6 +417,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => themeManager.setThemeMode(ThemeMode.system),
                 ),
                 
+                const SizedBox(height: 16),
+                Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
+                const SizedBox(height: 16),
+                
+                // Sección Legal
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                  child: Text(
+                    'SOPORTE Y LEGAL',
+                    style: GoogleFonts.outfit(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white30 : Colors.black38,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ),
+                
+                _buildDrawerLink(
+                  context: context,
+                  title: 'Política de Privacidad',
+                  icon: Icons.privacy_tip_outlined,
+                  url: privacyPolicyUrl,
+                ),
+                _buildDrawerLink(
+                  context: context,
+                  title: 'Términos y Condiciones',
+                  icon: Icons.description_outlined,
+                  url: termsAndConditionsUrl,
+                ),
+                
                 const Spacer(),
                 // Información de la versión
                 Padding(
@@ -490,6 +531,62 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   color: Color(0xFFC084FC),
                   size: 20,
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerLink({
+    required BuildContext context,
+    required String title,
+    required IconData icon,
+    required String url,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: InkWell(
+        onTap: () async {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          } else {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('No se pudo abrir el enlace: $url')),
+              );
+            }
+          }
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: isDark ? Colors.white70 : Colors.black54,
+                size: 20,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.open_in_new,
+                color: isDark ? Colors.white30 : Colors.black38,
+                size: 16,
+              ),
             ],
           ),
         ),

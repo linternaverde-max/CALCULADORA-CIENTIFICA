@@ -68,7 +68,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     final size = MediaQuery.of(context).size;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
-    final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
     final secondaryText = isDark ? Colors.white30 : Colors.black38;
 
     return Scaffold(
@@ -138,79 +137,60 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    Text(
+                      'DESARROLLADO POR',
+                      style: GoogleFonts.outfit(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: secondaryText,
+                        letterSpacing: 3.0,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                     // Contenedor Glassmorphic del Logo
                     Container(
-                      width: 140,
-                      height: 140,
+                      width: 220,
+                      height: 220,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(32),
                         border: Border.all(
                           color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.12 : 0.06),
-                            blurRadius: 24,
-                            spreadRadius: 2,
+                            color: const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.2 : 0.1),
+                            blurRadius: 36,
+                            spreadRadius: 4,
                           ),
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(32),
                         child: Image.asset(
-                          'assets/images/logo.png',
+                          'assets/images/solutions_factory_logo.png',
                           fit: BoxFit.cover,
                         ),
                       ),
                     ),
                     const SizedBox(height: 32),
-                    
-                    // Título de la App
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Calculadora ',
-                          style: GoogleFonts.outfit(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w400,
-                            color: primaryText,
-                          ),
-                        ),
-                        ShaderMask(
-                          shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Color(0xFFC084FC), Color(0xFF6366F1)], // Purple to Indigo
-                          ).createShader(bounds),
-                          child: Text(
-                            'Científica',
-                            style: GoogleFonts.outfit(
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
                     Text(
-                      '& Matricial',
+                      'Apps • Utilerías • Juegos • Software a la Medida',
                       style: GoogleFonts.outfit(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFC084FC),
-                        letterSpacing: 2,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        letterSpacing: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 60),
+                    const SizedBox(height: 50),
                     
-                    // Indicador de Carga Estilizado (Neon-styled progress indicator)
+                    // Indicador de Carga Estilizado
                     SizedBox(
-                      width: 45,
-                      height: 45,
+                      width: 36,
+                      height: 36,
                       child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                        strokeWidth: 2.5,
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF7C3AED)),
                         backgroundColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
                       ),
                     ),
@@ -229,12 +209,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               opacity: _fadeAnimation,
               child: Center(
                 child: Text(
-                  'MATEMÁTICAS AVANZADAS • PREMIUM UI',
+                  'CREANDO EXPERIENCIAS DIGITALES',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 10,
                     color: secondaryText,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 2.0,
                   ),
                 ),
               ),
