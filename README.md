@@ -100,3 +100,91 @@ Utiliza los siguientes comandos en tu terminal (asegúrate de estar en el direct
     ```bash
     flutter build apk
     ```
+
+---
+
+## 🤖 Preparación y Generación del Android App Bundle (AAB) para Play Store
+
+Para publicar la aplicación en Google Play Store, es necesario compilarla en formato **Android App Bundle (.aab)** y firmarla digitalmente. Sigue estos pasos para configurarlo:
+
+### Paso 1: Generar una clave de firma (Keystore)
+Si aún no tienes una firma digital de producción, puedes generarla desde la terminal con `keytool`.
+
+En **macOS**:
+```bash
+keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+> [!WARNING]
+> Guarda el archivo `upload-keystore.jks` en un lugar seguro y no lo subas al repositorio de código. Tampoco olvides la contraseña.
+
+### Paso 2: Crear el archivo de propiedades de clave
+Crea un archivo llamado `key.properties` dentro de la carpeta `/android/` (al mismo nivel que `local.properties` y `build.gradle.kts`) con la siguiente configuración:
+
+```properties
+storePassword=TU_CONTRASEÑA_DEL_KEYSTORE
+keyPassword=TU_CONTRASEÑA_DE_LA_LLAVE
+keyAlias=upload
+storeFile=/Users/TU_USUARIO/upload-keystore.jks
+```
+
+> [!IMPORTANT]
+> Reemplaza `TU_CONTRASEÑA_DEL_KEYSTORE`, `TU_CONTRASEÑA_DE_LA_LLAVE` y `TU_USUARIO` con tus datos reales. Asegúrate de que `key.properties` no esté en git (ya ha sido ignorado en el `.gitignore` por seguridad).
+
+### Paso 3: Configurar el firmado en Gradle (Kotlin DSL)
+Edita el archivo [build.gradle.kts](file:///Users/oscarcaloca/HERD/CALCULADORA-CIENTIFICA/android/app/build.gradle.kts) para cargar y usar tu clave de firma en la compilación de producción.
+
+1. Al inicio del archivo, añade las importaciones necesarias:
+   ```kotlin
+   import java.util.Properties
+   import java.io.FileInputStream
+   ```
+2. Antes del bloque `android {`, añade el código para leer `key.properties`:
+   ```kotlin
+   val keystorePropertiesFile = rootProject.file("key.properties")
+   val keystoreProperties = Properties()
+   if (keystorePropertiesFile.exists()) {
+       FileInputStream(keystorePropertiesFile).use { stream ->
+           keystoreProperties.load(stream)
+       }
+   }
+   ```
+3. Dentro de `android {`, configura `signingConfigs` y actualiza la sección `buildTypes`:
+   ```kotlin
+   android {
+       // ...
+
+       signingConfigs {
+           create("release") {
+               val storeFilePath = keystoreProperties.getProperty("storeFile")
+               if (!storeFilePath.isNullOrEmpty()) {
+                   storeFile = file(storeFilePath)
+               }
+               keyAlias = keystoreProperties.getProperty("keyAlias") ?: ""
+               keyPassword = keystoreProperties.getProperty("keyPassword") ?: ""
+               storePassword = keystoreProperties.getProperty("storePassword") ?: ""
+           }
+       }
+
+       buildTypes {
+           release {
+               signingConfig = if (keystorePropertiesFile.exists()) {
+                   signingConfigs.getByName("release")
+               } else {
+                   signingConfigs.getByName("debug")
+               }
+           }
+       }
+   }
+   ```
+
+### Paso 4: Generar el App Bundle (AAB)
+Una vez configurada la firma, ejecuta el siguiente comando en la raíz del proyecto para compilar el bundle firmado:
+
+```bash
+flutter build appbundle
+```
+
+El archivo generado estará listo para subirse a Google Play Console en la siguiente ruta:
+`build/app/outputs/bundle/release/app-release.aab`
+
