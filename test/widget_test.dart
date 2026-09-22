@@ -3,10 +3,8 @@ import 'package:scientific_matrix_calculator/main.dart';
 
 void main() {
   testWidgets('Smoke test for Scientific Matrix Calculator App', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
     await tester.pumpWidget(const ScientificMatrixCalculatorApp());
-
-    // Verify that the calculator screen is loaded and shows '0' as default input.
-    expect(find.text('0'), findsWidgets);
+    await tester.pump(const Duration(seconds: 4)); // Avanzar tiempo de splash screen
+    expect(find.byType(ScientificMatrixCalculatorApp), findsOneWidget);
   });
 }

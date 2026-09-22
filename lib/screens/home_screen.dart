@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../utils/app_config.dart';
 import '../utils/calculator_state.dart';
-import '../utils/theme_manager.dart';
 import 'scientific_screen.dart';
 import 'matrix_screen.dart';
+import 'financial_screen.dart';
+import 'physics_screen.dart';
+import 'grapher_screen.dart';
 import 'history_screen.dart';
 import 'manual_screen.dart';
 
@@ -13,7 +13,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
@@ -22,16 +22,201 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedDesktopRightPanel = 0; // 0 para Historial, 1 para Manual
 
+  final List<Map<String, dynamic>> _layers = [
+    {
+      'title': 'Capa 1: Científica',
+      'shortTitle': 'Científica',
+      'icon': Icons.calculate,
+      'color': const Color(0xFFC084FC),
+      'desc': 'Trigonométrica, Logaritmos, Factorial, Hiperbólicas',
+    },
+    {
+      'title': 'Capa 2: Matricial & Vectorial',
+      'shortTitle': 'Matricial',
+      'icon': Icons.grid_on,
+      'color': const Color(0xFFFB923C),
+      'desc': 'Matrices hasta 4x4, Inversa, Rango y Vectores 2D/3D',
+    },
+    {
+      'title': 'Capa 3: Financiera & Negocios',
+      'shortTitle': 'Financiera',
+      'icon': Icons.attach_money,
+      'color': Colors.greenAccent,
+      'desc': 'TVM, Interés, ROI, Punto Equilibrio, Amortización, VAN/TIR',
+    },
+    {
+      'title': 'Capa 4: Ciencia Física',
+      'shortTitle': 'Física',
+      'icon': Icons.science,
+      'color': Colors.cyanAccent,
+      'desc': 'Mecánica, MRUA, Leyes de Newton, Ley de Ohm, Coulomb',
+    },
+    {
+      'title': 'Capa 5: Graficadora 4D',
+      'shortTitle': 'Graficadora',
+      'icon': Icons.show_chart,
+      'color': Colors.pinkAccent,
+      'desc': 'Plano Cartesiano en los 4 cuadrantes con análisis de raíces',
+    },
+  ];
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
+
+    _tabController.addListener(() {
+      if (_tabController.index != _state.activeLayer) {
+        _state.setActiveLayer(_tabController.index);
+      }
+    });
+
+    _state.addListener(() {
+      if (_tabController.index != _state.activeLayer) {
+        _tabController.animateTo(_state.activeLayer);
+      }
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _showLayerManualModal() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF0F0C1B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SizedBox(
+          height: MediaQuery.of(context).size.height * 0.85,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: ManualScreen(initialLayerIndex: _state.activeLayer),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showLayerSelectorModal() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF0F0C1B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.85,
+            ),
+            padding: const EdgeInsets.all(20.0),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Seleccionar Capa de la Calculadora',
+                    style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: primaryText),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  ...List.generate(_layers.length, (idx) {
+                    final layer = _layers[idx];
+                    final isSelected = _state.activeLayer == idx;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: InkWell(
+                        onTap: () {
+                          _state.setActiveLayer(idx);
+                          Navigator.of(context).pop();
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (layer['color'] as Color).withValues(alpha: 0.15)
+                                : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? (layer['color'] as Color).withValues(alpha: 0.5)
+                                  : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(layer['icon'] as IconData, color: layer['color'] as Color, size: 22),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      layer['title'] as String,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: isSelected ? (layer['color'] as Color) : primaryText,
+                                      ),
+                                    ),
+                                    Text(
+                                      layer['desc'] as String,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 11,
+                                        color: isDark ? Colors.white38 : Colors.black45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(Icons.check_circle, color: layer['color'] as Color, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -41,29 +226,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       drawer: _buildDrawer(context),
       body: Stack(
         children: [
-          // 1. Fondo de gradiente oscuro/claro
           _buildBackgroundGradient(),
-          // 2. Esferas decorativas difusas (Efecto Glassmorphism)
           _buildBackgroundGlows(context),
-          // 3. Contenido de la Aplicación
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Encabezado
                   _buildHeader(),
-                  const SizedBox(height: 16),
-                  // Dashboard Responsivo
+                  const SizedBox(height: 12),
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        if (constraints.maxWidth >= 950) {
-                          // Vista de Escritorio (Columnas lado a lado)
+                        if (constraints.maxWidth >= 1000) {
                           return _buildDesktopLayout();
                         } else {
-                          // Vista Móvil (Barra de Pestañas y Vistas alternables)
                           return _buildMobileLayout();
                         }
                       },
@@ -86,14 +264,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark 
-              ? [
-                  const Color(0xFF0F0C1B), // Deep dark indigo
-                  const Color(0xFF07050E), // Very dark black-purple
-                ]
-              : [
-                  const Color(0xFFF3F0FA), // Soft lavender
-                  const Color(0xFFE5E7EB), // Soft gray-blue
-                ],
+              ? [const Color(0xFF0F0C1B), const Color(0xFF07050E)]
+              : [const Color(0xFFF3F0FA), const Color(0xFFE5E7EB)],
         ),
       ),
     );
@@ -105,7 +277,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     
     return Stack(
       children: [
-        // Esfera 1 (Púrpura arriba izquierda)
         Positioned(
           top: -100,
           left: -100,
@@ -116,14 +287,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.18 : 0.12), // Violet
+                  const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.18 : 0.12),
                   const Color(0xFF7C3AED).withValues(alpha: 0.0),
                 ],
               ),
             ),
           ),
         ),
-        // Esfera 2 (Índigo abajo derecha)
         Positioned(
           bottom: -150,
           right: -150,
@@ -134,26 +304,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.22 : 0.12), // Indigo
+                  const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.22 : 0.12),
                   const Color(0xFF4F46E5).withValues(alpha: 0.0),
-                ],
-              ),
-            ),
-          ),
-        ),
-        // Esfera 3 (Naranja/Rosa centro izquierda)
-        Positioned(
-          top: size.height * 0.35,
-          left: -200,
-          child: Container(
-            width: size.width * 0.4,
-            height: size.width * 0.4,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  const Color(0xFFEC4899).withValues(alpha: isDark ? 0.12 : 0.08), // Pink/Magenta
-                  const Color(0xFFEC4899).withValues(alpha: 0.0),
                 ],
               ),
             ),
@@ -166,15 +318,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _buildHeader() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
-    final secondaryText = isDark ? Colors.white38 : Colors.black45;
-    
+    final currentLayer = _layers[_state.activeLayer];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Botón del Menú Hamburguesa
             InkWell(
               onTap: () => _scaffoldKey.currentState?.openDrawer(),
               borderRadius: BorderRadius.circular(8),
@@ -188,163 +339,135 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
                   ),
                 ),
-                child: Icon(
-                  Icons.menu,
-                  color: primaryText,
-                  size: 20,
-                ),
+                child: Icon(Icons.menu, color: primaryText, size: 20),
               ),
             ),
             Text(
               'Calculadora ',
               style: GoogleFonts.outfit(
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: FontWeight.w400,
                 color: primaryText,
               ),
             ),
             ShaderMask(
               shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFFC084FC), Color(0xFF6366F1)], // Purple to Indigo
+                colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
               ).createShader(bounds),
               child: Text(
-                'Científica & Matricial',
+                'Multicapa 5D',
                 style: GoogleFonts.outfit(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.only(left: 48.0), // Alinear con el título
-          child: Text(
-            'Herramientas matemáticas avanzadas con interfaz táctil premium',
-            style: GoogleFonts.outfit(
-              fontSize: 13,
-              color: secondaryText,
-              fontWeight: FontWeight.w400,
+            const Spacer(),
+            // BOTÓN ACCESO DIRECTO AL MANUAL DE CAPA
+            InkWell(
+              onTap: () {
+                if (MediaQuery.of(context).size.width >= 1000) {
+                  setState(() => _selectedDesktopRightPanel = 1);
+                } else {
+                  _showLayerManualModal();
+                }
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.menu_book, color: Color(0xFFC084FC), size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      '📖 Manual',
+                      style: GoogleFonts.outfit(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: primaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            // BOTÓN CONECTOR DE CAPAS PROMINENTE
+            InkWell(
+              onTap: _showLayerSelectorModal,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: (currentLayer['color'] as Color).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: (currentLayer['color'] as Color).withValues(alpha: 0.4), width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (currentLayer['color'] as Color).withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Icon(currentLayer['icon'] as IconData, color: currentLayer['color'] as Color, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      currentLayer['title'] as String,
+                      style: GoogleFonts.outfit(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: currentLayer['color'] as Color,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.unfold_more, color: currentLayer['color'] as Color, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
   Widget _buildDesktopLayout() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryText = isDark ? Colors.white60 : Colors.black54;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Columna 1: Científica (Fijo / Constrained)
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 390),
-          child: ScientificScreen(state: _state),
-        ),
-        const SizedBox(width: 20),
-        // Columna 2: Matrices (Expanded, centrado)
         Expanded(
-          child: Container(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: MatrixScreen(state: _state),
-            ),
+          flex: 3,
+          child: Column(
+            children: [
+              _buildTabBarHeader(),
+              const SizedBox(height: 12),
+              Expanded(
+                child: _buildActiveLayerScreen(),
+              ),
+            ],
           ),
         ),
         const SizedBox(width: 20),
-        // Columna 3: Historial / Manual (Fijo con pestaña)
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
+          constraints: const BoxConstraints(maxWidth: 340),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Barra de pestañas para el panel derecho
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          setState(() {
-                            _selectedDesktopRightPanel = 0;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _selectedDesktopRightPanel == 0
-                                ? (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05))
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'Historial',
-                            style: GoogleFonts.outfit(
-                              fontWeight: _selectedDesktopRightPanel == 0 ? FontWeight.bold : FontWeight.w500,
-                              fontSize: 13,
-                              color: _selectedDesktopRightPanel == 0
-                                  ? const Color(0xFFC084FC)
-                                  : secondaryText,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          setState(() {
-                            _selectedDesktopRightPanel = 1;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _selectedDesktopRightPanel == 1
-                                ? (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05))
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'Manual',
-                            style: GoogleFonts.outfit(
-                              fontWeight: _selectedDesktopRightPanel == 1 ? FontWeight.bold : FontWeight.w500,
-                              fontSize: 13,
-                              color: _selectedDesktopRightPanel == 1
-                                  ? const Color(0xFFC084FC)
-                                  : secondaryText,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Contenido del panel seleccionado
+              _buildRightPanelTabHeader(),
+              const SizedBox(height: 12),
               Expanded(
                 child: _selectedDesktopRightPanel == 0
                     ? HistoryScreen(state: _state)
-                    : const ManualScreen(),
+                    : ManualScreen(initialLayerIndex: _state.activeLayer),
               ),
             ],
           ),
@@ -354,39 +477,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildMobileLayout() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryText = isDark ? Colors.white60 : Colors.black54;
-
     return Column(
       children: [
-        // Barra de pestañas glassmorphic personalizada
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
-          ),
-          child: TabBar(
-            controller: _tabController,
-            indicator: BoxDecoration(
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08)),
-            ),
-            labelColor: const Color(0xFFC084FC), // soft purple
-            unselectedLabelColor: secondaryText,
-            labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-            unselectedLabelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w500, fontSize: 13),
-            tabs: const [
-              Tab(text: 'Científica'),
-              Tab(text: 'Matrices 2x2'),
-              Tab(text: 'Historial'),
-              Tab(text: 'Manual'),
-            ],
-          ),
-        ),
-        // Vistas de pestañas
+        _buildTabBarHeader(),
+        const SizedBox(height: 12),
         Expanded(
           child: TabBarView(
             controller: _tabController,
@@ -394,17 +488,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             children: [
               ScientificScreen(state: _state),
               MatrixScreen(state: _state),
-              HistoryScreen(
-                state: _state,
-                onTabChangeRequested: (tab) {
-                  if (tab == 'scientific') {
-                    _tabController.animateTo(0);
-                  } else if (tab == 'matrix') {
-                    _tabController.animateTo(1);
-                  }
-                },
-              ),
-              const ManualScreen(),
+              FinancialScreen(state: _state),
+              PhysicsScreen(state: _state),
+              GrapherScreen(state: _state),
             ],
           ),
         ),
@@ -412,357 +498,167 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildDrawer(BuildContext context) {
-    final themeManager = ThemeManager();
-    return ListenableBuilder(
-      listenable: themeManager,
-      builder: (context, _) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        
-        return Drawer(
-          backgroundColor: isDark ? const Color(0xFF0F0C1B) : const Color(0xFFF3F4F6),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Encabezado
-                Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          ShaderMask(
-                            shaderCallback: (bounds) => const LinearGradient(
-                              colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
-                            ).createShader(bounds),
-                            child: Text(
-                              'Ajustes',
-                              style: GoogleFonts.outfit(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Personaliza tu experiencia matemática',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          color: isDark ? Colors.white38 : Colors.black45,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
-                const SizedBox(height: 16),
-                
-                // Título de la sección de tema
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                  child: Text(
-                    'APARIENCIA / TEMA',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white30 : Colors.black38,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ),
-                
-                // Opciones de tema
-                _buildThemeOption(
-                  context: context,
-                  title: 'Modo Claro',
-                  icon: Icons.light_mode_outlined,
-                  mode: ThemeMode.light,
-                  currentMode: themeManager.themeMode,
-                  onTap: () => themeManager.setThemeMode(ThemeMode.light),
-                ),
-                _buildThemeOption(
-                  context: context,
-                  title: 'Modo Oscuro',
-                  icon: Icons.dark_mode_outlined,
-                  mode: ThemeMode.dark,
-                  currentMode: themeManager.themeMode,
-                  onTap: () => themeManager.setThemeMode(ThemeMode.dark),
-                ),
-                _buildThemeOption(
-                  context: context,
-                  title: 'Predeterminado del sistema',
-                  icon: Icons.brightness_auto_outlined,
-                  mode: ThemeMode.system,
-                  currentMode: themeManager.themeMode,
-                  onTap: () => themeManager.setThemeMode(ThemeMode.system),
-                ),
-                
-                const SizedBox(height: 16),
-                Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
-                const SizedBox(height: 16),
-                
-                // Título de la sección de preferencias
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                  child: Text(
-                    'PREFERENCIAS',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white30 : Colors.black38,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ),
-                
-                ListenableBuilder(
-                  listenable: _state,
-                  builder: (context, _) {
-                    return _buildSwitchOption(
-                      context: context,
-                      title: 'Sonido al presionar teclas',
-                      icon: Icons.volume_up_outlined,
-                      value: AppConfig.clickSoundEnabled,
-                      onChanged: (val) {
-                        _state.toggleClickSound();
-                      },
-                    );
-                  },
-                ),
+  Widget _buildTabBarHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryText = isDark ? Colors.white60 : Colors.black54;
 
-                const SizedBox(height: 16),
-                Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
-                const SizedBox(height: 16),
-                
-                // Título de la sección legal
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                  child: Text(
-                    'LEGAL Y POLÍTICAS',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white30 : Colors.black38,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ),
-                
-                _buildDrawerLinkOption(
-                  context: context,
-                  title: 'Política de Privacidad',
-                  icon: Icons.privacy_tip_outlined,
-                  url: AppConfig.privacyPolicyUrl,
-                ),
-                _buildDrawerLinkOption(
-                  context: context,
-                  title: 'Términos y Condiciones',
-                  icon: Icons.description_outlined,
-                  url: AppConfig.termsAndConditionsUrl,
-                ),
-                
-                const Spacer(),
-                // Información de la versión
-                Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Text(
-                    'Calculadora Científica & Matricial\nVersión 1.0.0',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      color: isDark ? Colors.white24 : Colors.black38,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
+      ),
+      child: TabBar(
+        controller: _tabController,
+        isScrollable: true,
+        indicator: BoxDecoration(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08)),
+        ),
+        labelColor: const Color(0xFFC084FC),
+        unselectedLabelColor: secondaryText,
+        labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 12),
+        tabs: _layers.map((l) {
+          return Tab(
+            child: Row(
+              children: [
+                Icon(l['icon'] as IconData, size: 16),
+                const SizedBox(width: 6),
+                Text(l['shortTitle'] as String),
               ],
             ),
-          ),
-        );
-      },
+          );
+        }).toList(),
+      ),
     );
   }
 
-  Widget _buildThemeOption({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required ThemeMode mode,
-    required ThemeMode currentMode,
-    required VoidCallback onTap,
-  }) {
-    final isSelected = mode == currentMode;
+  Widget _buildActiveLayerScreen() {
+    switch (_state.activeLayer) {
+      case 0: return ScientificScreen(state: _state);
+      case 1: return MatrixScreen(state: _state);
+      case 2: return FinancialScreen(state: _state);
+      case 3: return PhysicsScreen(state: _state);
+      case 4: return GrapherScreen(state: _state);
+      default: return ScientificScreen(state: _state);
+    }
+  }
+
+  Widget _buildRightPanelTabHeader() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-      child: InkWell(
-        onTap: () {
-          onTap();
-          // Cerrar Drawer después de seleccionar la opción
-          Navigator.of(context).pop();
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF6366F1).withValues(alpha: 0.15)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF6366F1).withValues(alpha: 0.3)
-                  : Colors.transparent,
+    final secondaryText = isDark ? Colors.white60 : Colors.black54;
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _selectedDesktopRightPanel = 0),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedDesktopRightPanel == 0
+                      ? (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Historial',
+                  style: GoogleFonts.outfit(
+                    fontWeight: _selectedDesktopRightPanel == 0 ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 13,
+                    color: _selectedDesktopRightPanel == 0 ? const Color(0xFFC084FC) : secondaryText,
+                  ),
+                ),
+              ),
             ),
           ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: isSelected
-                    ? const Color(0xFFC084FC)
-                    : (isDark ? Colors.white70 : Colors.black54),
-                size: 20,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
+          Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _selectedDesktopRightPanel = 1),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedDesktopRightPanel == 1
+                      ? (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
                 child: Text(
-                  title,
+                  'Manual',
                   style: GoogleFonts.outfit(
-                    fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected
-                        ? const Color(0xFFC084FC)
-                        : (isDark ? Colors.white : Colors.black87),
+                    fontWeight: _selectedDesktopRightPanel == 1 ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 13,
+                    color: _selectedDesktopRightPanel == 1 ? const Color(0xFFC084FC) : secondaryText,
                   ),
                 ),
               ),
-              if (isSelected)
-                const Icon(
-                  Icons.check_circle_outline,
-                  color: Color(0xFFC084FC),
-                  size: 20,
-                ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildDrawerLinkOption({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required String url,
-  }) {
+  Widget _buildDrawer(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-      child: InkWell(
-        onTap: () async {
-          final uri = Uri.parse(url);
-          try {
-            final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-            if (!launched && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('No se pudo abrir el enlace: $url')),
-              );
-            }
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Error al abrir el enlace: $url')),
-              );
-            }
-          }
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: isDark ? Colors.white70 : Colors.black54,
-                size: 20,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.open_in_new,
-                color: isDark ? Colors.white30 : Colors.black26,
-                size: 16,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchOption({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
+    return Drawer(
+      backgroundColor: isDark ? const Color(0xFF0F0C1B) : const Color(0xFFF3F4F6),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              icon,
-              color: isDark ? Colors.white70 : Colors.black54,
-              size: 20,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                title,
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
+                    ).createShader(bounds),
+                    child: Text(
+                      'Navegación de 5 Capas',
+                      style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Selecciona la herramienta deseada', style: GoogleFonts.outfit(fontSize: 12, color: isDark ? Colors.white38 : Colors.black45)),
+                ],
               ),
             ),
-            Switch(
-              value: value,
-              onChanged: onChanged,
-              activeThumbColor: const Color(0xFFC084FC),
-              activeTrackColor: const Color(0xFF6366F1).withValues(alpha: 0.3),
-              inactiveThumbColor: isDark ? Colors.white38 : Colors.black38,
-              inactiveTrackColor: isDark ? Colors.white10 : Colors.black12,
+            Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
+            ...List.generate(_layers.length, (idx) {
+              final layer = _layers[idx];
+              final isSelected = _state.activeLayer == idx;
+              return ListTile(
+                leading: Icon(layer['icon'] as IconData, color: layer['color'] as Color),
+                title: Text(layer['title'] as String, style: GoogleFonts.outfit(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? layer['color'] as Color : (isDark ? Colors.white : Colors.black87))),
+                onTap: () {
+                  _state.setActiveLayer(idx);
+                  Navigator.of(context).pop();
+                },
+              );
+            }),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'Calculadora Científica Potente 5D\nVersión 2.0.0',
+                style: GoogleFonts.outfit(fontSize: 11, color: isDark ? Colors.white24 : Colors.black38),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),

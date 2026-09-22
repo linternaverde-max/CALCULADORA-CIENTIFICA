@@ -8,6 +8,18 @@ import 'matrix_ops.dart';
 
 class CalculatorState extends ChangeNotifier {
   // ==========================================
+  // 0. CONTROL DE CAPA ACTIVA (1 a 5)
+  // ==========================================
+  int activeLayer = 0; // 0: Científica, 1: Matricial/Vectorial, 2: Financiera, 3: Física, 4: Graficadora
+
+  void setActiveLayer(int index) {
+    if (index >= 0 && index < 5) {
+      activeLayer = index;
+      notifyListeners();
+    }
+  }
+
+  // ==========================================
   // 1. ESTADO DE CALCULADORA CIENTÍFICA
   // ==========================================
   String currentExpr = '';
@@ -20,27 +32,29 @@ class CalculatorState extends ChangeNotifier {
   double? lastResult;
 
   // ==========================================
-  // 2. ESTADO DE MATRICES
+  // 2. ESTADO DE MATRICES (HASTA 4x4) Y VECTORES
   // ==========================================
   int matrixARows = 2;
   int matrixACols = 2;
   int matrixBRows = 2;
   int matrixBCols = 2;
 
-  // Datos de matrices 2x2 (se inicializan en ceros)
-  List<List<double>> matrixA = [
-    [0.0, 0.0],
-    [0.0, 0.0],
-  ];
-  List<List<double>> matrixB = [
-    [0.0, 0.0],
-    [0.0, 0.0],
-  ];
+  // Matrices de hasta 4x4
+  List<List<double>> matrixA = List.generate(4, (_) => List.filled(4, 0.0));
+  List<List<double>> matrixB = List.generate(4, (_) => List.filled(4, 0.0));
 
   double scalarK = 2.0;
+  int matrixPowerP = 2;
   List<List<double>>? matrixResult;
   double? scalarResult;
   String? matrixError;
+
+  // Estado de vectores (2D y 3D)
+  int vectorDimension = 3; // 2 o 3
+  List<double> vectorU = [1.0, 2.0, 3.0];
+  List<double> vectorV = [4.0, 5.0, 6.0];
+  List<double>? vectorResult;
+  String? vectorError;
 
   // ==========================================
   // 3. ESTADO DEL HISTORIAL
@@ -78,8 +92,14 @@ class CalculatorState extends ChangeNotifier {
       return;
     }
 
-    // Borrar funciones completas como "sin(", "sqrt(", etc.
-    final funcs = ['asin(', 'acos(', 'atan(', 'sin(', 'cos(', 'tan(', 'ln(', 'log(', 'sqrt('];
+    final funcs = [
+      'arcsin(', 'arccos(', 'arctan(',
+      'asin(', 'acos(', 'atan(',
+      'sinh(', 'cosh(', 'tanh(',
+      'sin(', 'cos(', 'tan(',
+      'log10(', 'log2(', 'log(',
+      'ln(', 'sqrt(', 'cbrt(', 'abs(', 'exp('
+    ];
     bool deletedFunc = false;
     for (final f in funcs) {
       if (currentExpr.endsWith(f)) {
@@ -93,7 +113,6 @@ class CalculatorState extends ChangeNotifier {
       currentExpr = currentExpr.substring(0, currentExpr.length - 1);
     }
 
-    // Sincronizar el número actual buscando el último bloque numérico
     final match = RegExp(r'[\d\.]*$').firstMatch(currentExpr);
     currentNum = match != null ? match.group(0) ?? '' : '';
 
@@ -108,12 +127,16 @@ class CalculatorState extends ChangeNotifier {
         currentNum = '';
       } else {
         currentExpr = val;
-        currentNum = val;
+        currentNum = (val == '(' || val == ')') ? '' : val;
       }
       shouldResetScreen = false;
     } else {
       currentExpr += val;
-      currentNum += val;
+      if (val == '(' || val == ')') {
+        currentNum = '';
+      } else {
+        currentNum += val;
+      }
     }
     _updateDisplayStrings();
   }
@@ -143,7 +166,6 @@ class CalculatorState extends ChangeNotifier {
       currentExpr += '^-1';
       currentNum = '';
     } else {
-      // Funciones trigonométricas / raíz
       currentExpr += '$action(';
       currentNum = '';
     }
@@ -207,15 +229,11 @@ class CalculatorState extends ChangeNotifier {
       final rawExpr = currentExpr;
       final formattedResult = MatrixOps.formatDouble(result);
 
-      // Guardar en el historial
-      _addHistoryItem(
-        HistoryItem(
-          type: 'sci',
-          expression: '${_formatExpressionVisual(rawExpr)} =',
-          result: formattedResult,
-          numericResult: result,
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'sci',
+        '${_formatExpressionVisual(rawExpr)} =',
+        formattedResult,
+        numericResult: result,
       );
 
       lastResult = result;
@@ -233,7 +251,7 @@ class CalculatorState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Operaciones de Memoria ---
+  // Operaciones de Memoria
   void memoryClear() {
     memoryValue = 0.0;
     notifyListeners();
@@ -275,7 +293,6 @@ class CalculatorState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Sincroniza displays visuales de la científica
   void _updateDisplayStrings() {
     expressionText = _formatExpressionVisual(currentExpr);
     inputText = currentNum.isEmpty ? '0' : _formatExpressionVisual(currentNum);
@@ -285,14 +302,22 @@ class CalculatorState extends ChangeNotifier {
   String _formatExpressionVisual(String expr) {
     var display = expr;
     final replacements = [
+      {'raw': 'arcsin', 'nice': 'sin⁻¹'},
+      {'raw': 'arccos', 'nice': 'cos⁻¹'},
+      {'raw': 'arctan', 'nice': 'tan⁻¹'},
       {'raw': 'asin', 'nice': 'sin⁻¹'},
       {'raw': 'acos', 'nice': 'cos⁻¹'},
       {'raw': 'atan', 'nice': 'tan⁻¹'},
+      {'raw': 'sinh', 'nice': 'sinh'},
+      {'raw': 'cosh', 'nice': 'cosh'},
+      {'raw': 'tanh', 'nice': 'tanh'},
       {'raw': 'sin', 'nice': 'sin'},
       {'raw': 'cos', 'nice': 'cos'},
       {'raw': 'tan', 'nice': 'tan'},
       {'raw': 'sqrt', 'nice': '√'},
+      {'raw': 'cbrt', 'nice': '∛'},
       {'raw': 'ln', 'nice': 'ln'},
+      {'raw': 'log10', 'nice': 'log'},
       {'raw': 'log', 'nice': 'log'},
       {'raw': 'pi', 'nice': 'π'},
       {'raw': '*', 'nice': ' × '},
@@ -309,52 +334,40 @@ class CalculatorState extends ChangeNotifier {
   }
 
   // ==========================================
-  // 5. FUNCIONALIDADES DE MATRICES
+  // 5. FUNCIONALIDADES DE MATRICES (HASTA 4x4)
   // ==========================================
 
   void updateMatrixADimensions(int rows, int cols) {
-    matrixARows = rows;
-    matrixACols = cols;
-
-    // Generar nueva matriz preservando celdas anteriores si caben
-    final List<List<double>> temp = List.generate(2, (_) => List.filled(2, 0.0));
-    for (int r = 0; r < 2; r++) {
-      for (int c = 0; c < 2; c++) {
-        if (r < matrixA.length && c < matrixA[r].length) {
-          temp[r][c] = matrixA[r][c];
-        }
-      }
-    }
-    matrixA = temp;
+    matrixARows = rows.clamp(1, 4);
+    matrixACols = cols.clamp(1, 4);
     notifyListeners();
   }
 
   void updateMatrixBDimensions(int rows, int cols) {
-    matrixBRows = rows;
-    matrixBCols = cols;
-
-    final List<List<double>> temp = List.generate(2, (_) => List.filled(2, 0.0));
-    for (int r = 0; r < 2; r++) {
-      for (int c = 0; c < 2; c++) {
-        if (r < matrixB.length && c < matrixB[r].length) {
-          temp[r][c] = matrixB[r][c];
-        }
-      }
-    }
-    matrixB = temp;
+    matrixBRows = rows.clamp(1, 4);
+    matrixBCols = cols.clamp(1, 4);
     notifyListeners();
   }
 
   void setMatrixAValue(int r, int c, double val) {
-    matrixA[r][c] = val;
+    if (r < 4 && c < 4) {
+      matrixA[r][c] = val;
+    }
   }
 
   void setMatrixBValue(int r, int c, double val) {
-    matrixB[r][c] = val;
+    if (r < 4 && c < 4) {
+      matrixB[r][c] = val;
+    }
   }
 
   void updateScalarK(double val) {
     scalarK = val;
+    notifyListeners();
+  }
+
+  void updateMatrixPowerP(int p) {
+    matrixPowerP = p;
     notifyListeners();
   }
 
@@ -380,13 +393,10 @@ class CalculatorState extends ChangeNotifier {
       final result = MatrixOps.add(matA, matB);
       matrixResult = result;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatMatrix(matA)} + ${MatrixOps.formatMatrix(matB)} =',
-          result: MatrixOps.formatMatrix(result),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(matA)} + ${MatrixOps.formatMatrix(matB)} =',
+        MatrixOps.formatMatrix(result),
       );
     } catch (e) {
       matrixError = e.toString();
@@ -412,13 +422,10 @@ class CalculatorState extends ChangeNotifier {
       final result = MatrixOps.subtract(matA, matB);
       matrixResult = result;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatMatrix(matA)} − ${MatrixOps.formatMatrix(matB)} =',
-          result: MatrixOps.formatMatrix(result),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(matA)} − ${MatrixOps.formatMatrix(matB)} =',
+        MatrixOps.formatMatrix(result),
       );
     } catch (e) {
       matrixError = e.toString();
@@ -444,13 +451,10 @@ class CalculatorState extends ChangeNotifier {
       final result = MatrixOps.multiply(matA, matB);
       matrixResult = result;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatMatrix(matA)} × ${MatrixOps.formatMatrix(matB)} =',
-          result: MatrixOps.formatMatrix(result),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(matA)} × ${MatrixOps.formatMatrix(matB)} =',
+        MatrixOps.formatMatrix(result),
       );
     } catch (e) {
       matrixError = e.toString();
@@ -483,14 +487,11 @@ class CalculatorState extends ChangeNotifier {
       final det = MatrixOps.determinant(mat);
       scalarResult = det;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: 'det(${MatrixOps.formatMatrix(mat)}) =',
-          result: MatrixOps.formatDouble(det),
-          numericResult: det,
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        'det(${MatrixOps.formatMatrix(mat)}) =',
+        MatrixOps.formatDouble(det),
+        numericResult: det,
       );
     } catch (e) {
       matrixError = e.toString();
@@ -523,13 +524,10 @@ class CalculatorState extends ChangeNotifier {
       final inv = MatrixOps.inverse(mat);
       matrixResult = inv;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatMatrix(mat)}⁻¹ =',
-          result: MatrixOps.formatMatrix(inv),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(mat)}⁻¹ =',
+        MatrixOps.formatMatrix(inv),
       );
     } catch (e) {
       matrixError = e.toString();
@@ -556,13 +554,99 @@ class CalculatorState extends ChangeNotifier {
       final trans = MatrixOps.transpose(mat);
       matrixResult = trans;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatMatrix(mat)}ᵀ =',
-          result: MatrixOps.formatMatrix(trans),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(mat)}ᵀ =',
+        MatrixOps.formatMatrix(trans),
+      );
+    } catch (e) {
+      matrixError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void matrixTrace(String name) {
+    matrixError = null;
+    matrixResult = null;
+    scalarResult = null;
+
+    final targetName = name.toLowerCase();
+    final rows = targetName == 'a' ? matrixARows : matrixBRows;
+    final cols = targetName == 'a' ? matrixACols : matrixBCols;
+
+    if (rows != cols) {
+      matrixError = 'La traza solo está definida para matrices cuadradas.';
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final mat = _getTrimmedMatrix(targetName == 'a' ? matrixA : matrixB, rows, cols);
+      final tr = MatrixOps.trace(mat);
+      scalarResult = tr;
+
+      addGenericHistory(
+        'matrix',
+        'tr(${MatrixOps.formatMatrix(mat)}) =',
+        MatrixOps.formatDouble(tr),
+        numericResult: tr,
+      );
+    } catch (e) {
+      matrixError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void matrixRank(String name) {
+    matrixError = null;
+    matrixResult = null;
+    scalarResult = null;
+
+    final targetName = name.toLowerCase();
+    final rows = targetName == 'a' ? matrixARows : matrixBRows;
+    final cols = targetName == 'a' ? matrixACols : matrixBCols;
+
+    try {
+      final mat = _getTrimmedMatrix(targetName == 'a' ? matrixA : matrixB, rows, cols);
+      final rk = MatrixOps.rank(mat).toDouble();
+      scalarResult = rk;
+
+      addGenericHistory(
+        'matrix',
+        'rango(${MatrixOps.formatMatrix(mat)}) =',
+        rk.toInt().toString(),
+        numericResult: rk,
+      );
+    } catch (e) {
+      matrixError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void matrixPower(String name) {
+    matrixError = null;
+    matrixResult = null;
+    scalarResult = null;
+
+    final targetName = name.toLowerCase();
+    final rows = targetName == 'a' ? matrixARows : matrixBRows;
+    final cols = targetName == 'a' ? matrixACols : matrixBCols;
+
+    if (rows != cols) {
+      matrixError = 'La potencia solo se calcula en matrices cuadradas.';
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final mat = _getTrimmedMatrix(targetName == 'a' ? matrixA : matrixB, rows, cols);
+      final powMat = MatrixOps.power(mat, matrixPowerP);
+      matrixResult = powMat;
+
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatMatrix(mat)}^$matrixPowerP =',
+        MatrixOps.formatMatrix(powMat),
       );
     } catch (e) {
       matrixError = e.toString();
@@ -589,92 +673,13 @@ class CalculatorState extends ChangeNotifier {
       final res = MatrixOps.scalarMultiply(mat, scalarK);
       matrixResult = res;
 
-      _addHistoryItem(
-        HistoryItem(
-          type: 'matrix',
-          expression: '${MatrixOps.formatDouble(scalarK)} · ${MatrixOps.formatMatrix(mat)} =',
-          result: MatrixOps.formatMatrix(res),
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-        ),
+      addGenericHistory(
+        'matrix',
+        '${MatrixOps.formatDouble(scalarK)} · ${MatrixOps.formatMatrix(mat)} =',
+        MatrixOps.formatMatrix(res),
       );
     } catch (e) {
       matrixError = e.toString();
-    }
-    notifyListeners();
-  }
-
-  void importKFromCalculator() {
-    final double? val = double.tryParse(inputText.replaceAll(',', ''));
-    if (val != null) {
-      scalarK = val;
-      notifyListeners();
-    }
-  }
-
-  void swapMatrices() {
-    // Intercambiar dimensiones
-    final tempRows = matrixARows;
-    final tempCols = matrixACols;
-    matrixARows = matrixBRows;
-    matrixACols = matrixBCols;
-    matrixBRows = tempRows;
-    matrixBCols = tempCols;
-
-    // Intercambiar datos
-    final tempA = matrixA;
-    matrixA = matrixB;
-    matrixB = tempA;
-
-    notifyListeners();
-  }
-
-  void clearMatrices() {
-    matrixA = [
-      [0.0, 0.0],
-      [0.0, 0.0]
-    ];
-    matrixB = [
-      [0.0, 0.0],
-      [0.0, 0.0]
-    ];
-    matrixResult = null;
-    scalarResult = null;
-    matrixError = null;
-    notifyListeners();
-  }
-
-  void copyResultToA() {
-    if (matrixResult == null) return;
-    final res = matrixResult!;
-    matrixARows = res.length;
-    matrixACols = res[0].length;
-
-    matrixA = [
-      [0.0, 0.0],
-      [0.0, 0.0]
-    ];
-    for (int r = 0; r < matrixARows; r++) {
-      for (int c = 0; c < matrixACols; c++) {
-        matrixA[r][c] = res[r][c];
-      }
-    }
-    notifyListeners();
-  }
-
-  void copyResultToB() {
-    if (matrixResult == null) return;
-    final res = matrixResult!;
-    matrixBRows = res.length;
-    matrixBCols = res[0].length;
-
-    matrixB = [
-      [0.0, 0.0],
-      [0.0, 0.0]
-    ];
-    for (int r = 0; r < matrixBRows; r++) {
-      for (int c = 0; c < matrixBCols; c++) {
-        matrixB[r][c] = res[r][c];
-      }
     }
     notifyListeners();
   }
@@ -691,12 +696,228 @@ class CalculatorState extends ChangeNotifier {
       currentExpr = targetVal.toString();
       currentNum = targetVal.toString();
       shouldResetScreen = false;
+      activeLayer = 0; // Cambiar a Capa Científica
       _updateDisplayStrings();
     }
   }
 
+  void swapMatrices() {
+    final tempRows = matrixARows;
+    final tempCols = matrixACols;
+    matrixARows = matrixBRows;
+    matrixACols = matrixBCols;
+    matrixBRows = tempRows;
+    matrixBCols = tempCols;
+
+    final tempA = matrixA;
+    matrixA = matrixB;
+    matrixB = tempA;
+
+    notifyListeners();
+  }
+
+  void clearMatrices() {
+    matrixA = List.generate(4, (_) => List.filled(4, 0.0));
+    matrixB = List.generate(4, (_) => List.filled(4, 0.0));
+    matrixResult = null;
+    scalarResult = null;
+    matrixError = null;
+    notifyListeners();
+  }
+
+  void copyResultToA() {
+    if (matrixResult == null) return;
+    final res = matrixResult!;
+    matrixARows = res.length;
+    matrixACols = res[0].length;
+
+    matrixA = List.generate(4, (_) => List.filled(4, 0.0));
+    for (int r = 0; r < matrixARows; r++) {
+      for (int c = 0; c < matrixACols; c++) {
+        matrixA[r][c] = res[r][c];
+      }
+    }
+    notifyListeners();
+  }
+
+  void copyResultToB() {
+    if (matrixResult == null) return;
+    final res = matrixResult!;
+    matrixBRows = res.length;
+    matrixBCols = res[0].length;
+
+    matrixB = List.generate(4, (_) => List.filled(4, 0.0));
+    for (int r = 0; r < matrixBRows; r++) {
+      for (int c = 0; c < matrixBCols; c++) {
+        matrixB[r][c] = res[r][c];
+      }
+    }
+    notifyListeners();
+  }
+
   // ==========================================
-  // 6. CONTROL DEL HISTORIAL (PREFS)
+  // 6. OPERACIONES VECTORES (2D y 3D)
+  // ==========================================
+
+  void setVectorDimension(int dim) {
+    if (dim == 2 || dim == 3) {
+      vectorDimension = dim;
+      if (dim == 2) {
+        vectorU = [vectorU[0], vectorU[1]];
+        vectorV = [vectorV[0], vectorV[1]];
+      } else {
+        vectorU = [vectorU[0], vectorU[1], vectorU.length > 2 ? vectorU[2] : 0.0];
+        vectorV = [vectorV[0], vectorV[1], vectorV.length > 2 ? vectorV[2] : 0.0];
+      }
+      vectorResult = null;
+      vectorError = null;
+      notifyListeners();
+    }
+  }
+
+  void setVectorUValue(int idx, double val) {
+    if (idx < vectorU.length) {
+      vectorU[idx] = val;
+    }
+  }
+
+  void setVectorVValue(int idx, double val) {
+    if (idx < vectorV.length) {
+      vectorV[idx] = val;
+    }
+  }
+
+  void calculateVectorAdd() {
+    vectorError = null;
+    vectorResult = null;
+    try {
+      final res = MatrixOps.vectorAdd(vectorU, vectorV);
+      vectorResult = res;
+      addGenericHistory(
+        'vector',
+        'u + v = ${MatrixOps.formatVector(vectorU)} + ${MatrixOps.formatVector(vectorV)}',
+        MatrixOps.formatVector(res),
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorSubtract() {
+    vectorError = null;
+    vectorResult = null;
+    try {
+      final res = MatrixOps.vectorSubtract(vectorU, vectorV);
+      vectorResult = res;
+      addGenericHistory(
+        'vector',
+        'u − v = ${MatrixOps.formatVector(vectorU)} − ${MatrixOps.formatVector(vectorV)}',
+        MatrixOps.formatVector(res),
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorDotProduct() {
+    vectorError = null;
+    vectorResult = null;
+    try {
+      final res = MatrixOps.dotProduct(vectorU, vectorV);
+      scalarResult = res;
+      addGenericHistory(
+        'vector',
+        'u · v = ${MatrixOps.formatVector(vectorU)} · ${MatrixOps.formatVector(vectorV)}',
+        MatrixOps.formatDouble(res),
+        numericResult: res,
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorCrossProduct() {
+    vectorError = null;
+    vectorResult = null;
+    if (vectorDimension != 3) {
+      vectorError = 'El producto vectorial sólo está definido para vectores en 3D.';
+      notifyListeners();
+      return;
+    }
+    try {
+      final res = MatrixOps.crossProduct(vectorU, vectorV);
+      vectorResult = res;
+      addGenericHistory(
+        'vector',
+        'u × v = ${MatrixOps.formatVector(vectorU)} × ${MatrixOps.formatVector(vectorV)}',
+        MatrixOps.formatVector(res),
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorMagnitude(String name) {
+    vectorError = null;
+    vectorResult = null;
+    final vec = name.toLowerCase() == 'u' ? vectorU : vectorV;
+    try {
+      final mag = MatrixOps.vectorMagnitude(vec);
+      scalarResult = mag;
+      addGenericHistory(
+        'vector',
+        '||$name|| = ||${MatrixOps.formatVector(vec)}||',
+        MatrixOps.formatDouble(mag),
+        numericResult: mag,
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorAngle() {
+    vectorError = null;
+    vectorResult = null;
+    try {
+      final deg = MatrixOps.angleBetweenVectors(vectorU, vectorV, inDegrees: true);
+      scalarResult = deg;
+      addGenericHistory(
+        'vector',
+        'θ(u, v) =',
+        '${MatrixOps.formatDouble(deg)}°',
+        numericResult: deg,
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void calculateVectorUnit(String name) {
+    vectorError = null;
+    vectorResult = null;
+    final vec = name.toLowerCase() == 'u' ? vectorU : vectorV;
+    try {
+      final unit = MatrixOps.unitVector(vec);
+      vectorResult = unit;
+      addGenericHistory(
+        'vector',
+        'û_$name =',
+        MatrixOps.formatVector(unit),
+      );
+    } catch (e) {
+      vectorError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  // ==========================================
+  // 7. CONTROL DEL HISTORIAL (PREFS)
   // ==========================================
 
   Future<void> _loadHistoryFromPrefs() async {
@@ -723,9 +944,16 @@ class CalculatorState extends ChangeNotifier {
     }
   }
 
-  void _addHistoryItem(HistoryItem item) {
+  void addGenericHistory(String type, String expression, String result, {double? numericResult}) {
+    final item = HistoryItem(
+      type: type,
+      expression: expression,
+      result: result,
+      numericResult: numericResult,
+      timestamp: DateTime.now().millisecondsSinceEpoch,
+    );
     historyList.insert(0, item);
-    if (historyList.length > 30) {
+    if (historyList.length > 50) {
       historyList.removeLast();
     }
     _saveHistoryToPrefs();
@@ -755,7 +983,7 @@ class CalculatorState extends ChangeNotifier {
   }
 
   // ==========================================
-  // 7. PREFERENCIAS DE SONIDO
+  // 8. PREFERENCIAS DE SONIDO
   // ==========================================
 
   Future<void> loadSoundPreference() async {

@@ -7,6 +7,7 @@ enum TokenType {
   unaryMinus,
   function,
   constant,
+  variable,
   leftParen,
   rightParen,
 }
@@ -100,18 +101,33 @@ class MathParser {
       }
 
       // Constante e
-      if (char == 'e') {
+      if (char == 'e' && (i + 1 == str.length || !RegExp(r'[a-zA-Z0-9]').hasMatch(str[i + 1]))) {
         tokens.add(Token(type: TokenType.constant, value: 'e', raw: 'e'));
         i++;
         continue;
       }
 
-      // Funciones científicas
+      // Funciones científicas (orden de longitud descendente para evitar ambigüedades)
       var matchedFunc = false;
-      final funcs = ['asin', 'acos', 'atan', 'sin', 'cos', 'tan', 'ln', 'log', 'sqrt'];
+      final funcs = [
+        'arcsin', 'arccos', 'arctan',
+        'asin', 'acos', 'atan',
+        'sinh', 'cosh', 'tanh',
+        'sin', 'cos', 'tan',
+        'log10', 'log2', 'log',
+        'ln', 'sqrt', 'cbrt', 'abs', 'exp'
+      ];
+
       for (final f in funcs) {
         if (str.startsWith(f, i)) {
-          tokens.add(Token(type: TokenType.function, value: f, raw: f));
+          // Mapear nombres alternativos
+          String normFunc = f;
+          if (f == 'arcsin') normFunc = 'asin';
+          if (f == 'arccos') normFunc = 'acos';
+          if (f == 'arctan') normFunc = 'atan';
+          if (f == 'log10') normFunc = 'log';
+
+          tokens.add(Token(type: TokenType.function, value: normFunc, raw: f));
           i += f.length;
           matchedFunc = true;
           break;
@@ -119,7 +135,19 @@ class MathParser {
       }
       if (matchedFunc) continue;
 
-      // Si hay algún carácter desconocido, lo ignoramos para evitar bucles infinitos
+      // Variable x o y (para graficadoras de funciones 2D/3D)
+      if (char == 'x' || char == 'X') {
+        tokens.add(Token(type: TokenType.variable, value: 'x', raw: char));
+        i++;
+        continue;
+      }
+      if (char == 'y' || char == 'Y') {
+        tokens.add(Token(type: TokenType.variable, value: 'y', raw: char));
+        i++;
+        continue;
+      }
+
+      // Carácter desconocido, avanzar
       i++;
     }
 
@@ -127,7 +155,7 @@ class MathParser {
   }
 
   /// Inserta operadores de multiplicación implícitos.
-  /// Ej. 2pi -> 2 * pi, 2(3+4) -> 2 * (3+4)
+  /// Ej. 2x -> 2 * x, 2pi -> 2 * pi, 2(3+4) -> 2 * (3+4), x sin(x) -> x * sin(x)
   static List<Token> insertImplicitMultiplication(List<Token> tokens) {
     final List<Token> result = [];
     for (int i = 0; i < tokens.length; i++) {
@@ -138,11 +166,13 @@ class MathParser {
 
         final isCurrTerm = curr.type == TokenType.number ||
             curr.type == TokenType.constant ||
+            curr.type == TokenType.variable ||
             curr.type == TokenType.rightParen ||
             (curr.type == TokenType.operator && curr.value == '!');
 
         final isNextTerm = next.type == TokenType.number ||
             next.type == TokenType.constant ||
+            next.type == TokenType.variable ||
             next.type == TokenType.function ||
             next.type == TokenType.leftParen;
 
@@ -161,7 +191,6 @@ class MathParser {
       final token = tokens[i];
       if (token.type == TokenType.operator && (token.value == '-' || token.value == '+')) {
         final prev = i > 0 ? tokens[i - 1] : null;
-        // Es unario si está al principio, después de un paréntesis abierto, o después de otro operador binario
         final isUnary = prev == null ||
             prev.type == TokenType.leftParen ||
             (prev.type == TokenType.operator && prev.value != '!');
@@ -178,24 +207,39 @@ class MathParser {
     return result;
   }
 
-  /// Convierte de infijo a posfijo usando el algoritmo Shunting-Yard.
+  /// Convierte de infijo a posfijo usando el algoritmo Shunting-Yard con auto-balanceo de paréntesis.
   static List<Token> infixToPostfix(List<Token> tokens) {
+    // Auto-balancear paréntesis desequilibrados al final (ej. sin(30 -> sin(30))
+    int openCount = 0;
+    int closeCount = 0;
+    for (final t in tokens) {
+      if (t.type == TokenType.leftParen) openCount++;
+      if (t.type == TokenType.rightParen) closeCount++;
+    }
+
+    final List<Token> balancedTokens = List.from(tokens);
+    while (openCount > closeCount) {
+      balancedTokens.add(Token(type: TokenType.rightParen, value: ')', raw: ')'));
+      closeCount++;
+    }
+
     final List<Token> outputQueue = [];
     final List<Token> operatorStack = [];
 
-    for (final token in tokens) {
-      if (token.type == TokenType.number || token.type == TokenType.constant) {
+    for (final token in balancedTokens) {
+      if (token.type == TokenType.number ||
+          token.type == TokenType.constant ||
+          token.type == TokenType.variable) {
         outputQueue.add(token);
       } else if (token.type == TokenType.function) {
         operatorStack.add(token);
       } else if (token.type == TokenType.operator && token.value == '!') {
-        // Factorial es postfix unario, actúa directamente sobre el operando anterior
         outputQueue.add(token);
       } else if (token.type == TokenType.operator ||
           token.type == TokenType.unaryMinus ||
           token.type == TokenType.unaryPlus) {
         
-        final key1 = token.type == TokenType.operator ? token.value as String : token.value as String;
+        final key1 = token.value as String;
         
         while (operatorStack.isNotEmpty) {
           final top = operatorStack.last;
@@ -208,7 +252,7 @@ class MathParser {
             if (top.type == TokenType.function) {
               shouldPop = true;
             } else {
-              final key2 = top.type == TokenType.operator ? top.value as String : top.value as String;
+              final key2 = top.value as String;
               final p1 = _opProps[key1]!.precedence;
               final p2 = _opProps[key2]!.precedence;
               final assoc1 = _opProps[key1]!.isLeftAssociative;
@@ -234,16 +278,15 @@ class MathParser {
         var foundLeft = false;
         while (operatorStack.isNotEmpty) {
           if (operatorStack.last.type == TokenType.leftParen) {
-            operatorStack.removeLast(); // sacar el '('
+            operatorStack.removeLast();
             foundLeft = true;
             break;
           }
           outputQueue.add(operatorStack.removeLast());
         }
         if (!foundLeft) {
-          throw FormatException('Paréntesis impares');
+          throw const FormatException('Paréntesis impares');
         }
-        // Si arriba del stack hay una función, sacarla a la cola
         if (operatorStack.isNotEmpty && operatorStack.last.type == TokenType.function) {
           outputQueue.add(operatorStack.removeLast());
         }
@@ -253,7 +296,7 @@ class MathParser {
     while (operatorStack.isNotEmpty) {
       final op = operatorStack.removeLast();
       if (op.type == TokenType.leftParen || op.type == TokenType.rightParen) {
-        throw FormatException('Paréntesis impares');
+        throw const FormatException('Paréntesis impares');
       }
       outputQueue.add(op);
     }
@@ -262,7 +305,7 @@ class MathParser {
   }
 
   /// Evalúa una lista en notación posfija (RPN) y devuelve el valor.
-  static double evaluatePostfix(List<Token> postfix, String angleMode) {
+  static double evaluatePostfix(List<Token> postfix, String angleMode, {double xVal = 0.0, double yVal = 0.0}) {
     final List<double> stack = [];
 
     for (final token in postfix) {
@@ -274,20 +317,25 @@ class MathParser {
         } else if (token.value == 'e') {
           stack.add(math.e);
         }
+      } else if (token.type == TokenType.variable) {
+        if (token.value == 'y') {
+          stack.add(yVal);
+        } else {
+          stack.add(xVal);
+        }
       } else if (token.type == TokenType.unaryMinus) {
-        if (stack.isEmpty) throw FormatException('Sintaxis inválida');
+        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
         final val = stack.removeLast();
         stack.add(-val);
       } else if (token.type == TokenType.unaryPlus) {
-        if (stack.isEmpty) throw FormatException('Sintaxis inválida');
-        // No hace nada
+        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
       } else if (token.type == TokenType.operator) {
         if (token.value == '!') {
-          if (stack.isEmpty) throw FormatException('Sintaxis inválida');
+          if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
           final val = stack.removeLast();
           stack.add(mathFactorial(val));
         } else {
-          if (stack.length < 2) throw FormatException('Sintaxis inválida');
+          if (stack.length < 2) throw const FormatException('Sintaxis inválida');
           final b = stack.removeLast();
           final a = stack.removeLast();
 
@@ -296,16 +344,16 @@ class MathParser {
             case '-': stack.add(a - b); break;
             case '*': stack.add(a * b); break;
             case '/':
-              if (b == 0) throw FormatException('División / 0');
+              if (b == 0) throw const FormatException('División / 0');
               stack.add(a / b);
               break;
             case '^': stack.add(math.pow(a, b).toDouble()); break;
             case '%': stack.add(a % b); break;
-            default: throw FormatException('Operador inválido');
+            default: throw const FormatException('Operador inválido');
           }
         }
       } else if (token.type == TokenType.function) {
-        if (stack.isEmpty) throw FormatException('Sintaxis inválida');
+        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
         final val = stack.removeLast();
 
         switch (token.value) {
@@ -320,20 +368,20 @@ class MathParser {
             break;
           case 'tan':
             if (angleMode == 'DEG' && (val % 180).abs() == 90) {
-              throw FormatException('Tan indefinida');
+              throw const FormatException('Tan indefinida');
             }
             final angle = angleMode == 'DEG' ? degToRad(val) : val;
             final res = math.tan(angle);
-            if (res.abs() > 1e14) throw FormatException('Tan indefinida');
+            if (res.abs() > 1e14) throw const FormatException('Tan indefinida');
             stack.add(res.abs() < 1e-14 ? 0 : res);
             break;
           case 'asin':
-            if (val < -1 || val > 1) throw FormatException('Dom Err [-1, 1]');
+            if (val < -1 || val > 1) throw const FormatException('Dom Err [-1, 1]');
             final res = math.asin(val);
             stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
             break;
           case 'acos':
-            if (val < -1 || val > 1) throw FormatException('Dom Err [-1, 1]');
+            if (val < -1 || val > 1) throw const FormatException('Dom Err [-1, 1]');
             final res = math.acos(val);
             stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
             break;
@@ -341,26 +389,50 @@ class MathParser {
             final res = math.atan(val);
             stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
             break;
+          case 'sinh':
+            stack.add((math.exp(val) - math.exp(-val)) / 2);
+            break;
+          case 'cosh':
+            stack.add((math.exp(val) + math.exp(-val)) / 2);
+            break;
+          case 'tanh':
+            final e1 = math.exp(val);
+            final e2 = math.exp(-val);
+            stack.add((e1 - e2) / (e1 + e2));
+            break;
           case 'ln':
-            if (val <= 0) throw FormatException('Dom Err (>0)');
+            if (val <= 0) throw const FormatException('Dom Err (>0)');
             stack.add(math.log(val));
             break;
           case 'log':
-            if (val <= 0) throw FormatException('Dom Err (>0)');
+            if (val <= 0) throw const FormatException('Dom Err (>0)');
             stack.add(math.log(val) / math.ln10);
             break;
+          case 'log2':
+            if (val <= 0) throw const FormatException('Dom Err (>0)');
+            stack.add(math.log(val) / math.ln2);
+            break;
           case 'sqrt':
-            if (val < 0) throw FormatException('Dom Err (>=0)');
+            if (val < 0) throw const FormatException('Dom Err (>=0)');
             stack.add(math.sqrt(val));
             break;
+          case 'cbrt':
+            stack.add(val < 0 ? -math.pow(-val, 1 / 3).toDouble() : math.pow(val, 1 / 3).toDouble());
+            break;
+          case 'abs':
+            stack.add(val.abs());
+            break;
+          case 'exp':
+            stack.add(math.exp(val));
+            break;
           default:
-            throw FormatException('Función inválida');
+            throw const FormatException('Función inválida');
         }
       }
     }
 
     if (stack.length != 1) {
-      throw FormatException('Sintaxis inválida');
+      throw const FormatException('Sintaxis inválida');
     }
 
     return stack.first;
@@ -370,9 +442,9 @@ class MathParser {
   static double radToDeg(double rad) => rad * 180 / math.pi;
 
   static double mathFactorial(double n) {
-    if (n < 0) throw FormatException('Factorial < 0');
-    if (n % 1 != 0) throw FormatException('Fac no entero');
-    if (n > 170) throw FormatException('Desbordamiento');
+    if (n < 0) throw const FormatException('Factorial < 0');
+    if (n % 1 != 0) throw const FormatException('Fac no entero');
+    if (n > 170) throw const FormatException('Desbordamiento');
     if (n == 0 || n == 1) return 1;
     double res = 1;
     for (int i = 2; i <= n.toInt(); i++) {
@@ -381,12 +453,22 @@ class MathParser {
     return res;
   }
 
-  /// Evalúa una expresión directamente desde una cadena de texto.
+  /// Evalúa una expresión estándar directamente desde una cadena de texto.
   static double eval(String expression, String angleMode) {
+    return evalWithXY(expression, 0.0, 0.0, angleMode);
+  }
+
+  /// Evalúa una expresión en función de la variable x.
+  static double evalWithX(String expression, double xVal, String angleMode) {
+    return evalWithXY(expression, xVal, 0.0, angleMode);
+  }
+
+  /// Evalúa una expresión en función de las variables x e y (para Graficadora 3D).
+  static double evalWithXY(String expression, double xVal, double yVal, String angleMode) {
     final tokens = tokenize(expression);
     final implicit = insertImplicitMultiplication(tokens);
     final parsed = identifyUnaryOperators(implicit);
     final postfix = infixToPostfix(parsed);
-    return evaluatePostfix(postfix, angleMode);
+    return evaluatePostfix(postfix, angleMode, xVal: xVal, yVal: yVal);
   }
 }

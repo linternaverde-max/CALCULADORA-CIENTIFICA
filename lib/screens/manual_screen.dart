@@ -3,109 +3,110 @@ import 'package:google_fonts/google_fonts.dart';
 import '../widgets/glass_container.dart';
 
 class ManualScreen extends StatefulWidget {
-  const ManualScreen({super.key});
+  final int? initialLayerIndex;
+
+  const ManualScreen({super.key, this.initialLayerIndex});
 
   @override
   State<ManualScreen> createState() => _ManualScreenState();
 }
 
 class _ManualScreenState extends State<ManualScreen> {
-  int _expandedIndex = 0; // Por defecto expandir el primero (%)
+  int _expandedIndex = 0;
+  int _selectedFilterCategory = -1; // -1: Todas, 0: C1, 1: C2, 2: C3, 3: C4, 4: C5
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialLayerIndex != null && widget.initialLayerIndex! >= 0 && widget.initialLayerIndex! < 5) {
+      _selectedFilterCategory = widget.initialLayerIndex!;
+      _expandedIndex = widget.initialLayerIndex!;
+    }
+  }
 
   final List<Map<String, dynamic>> _sections = [
     {
-      'title': 'El Operador de Módulo (%)',
-      'icon': Icons.percent,
+      'title': 'Capa 1: Calculadora Científica Completa',
+      'icon': Icons.science_outlined,
       'color': Colors.purpleAccent,
       'content': [
-        {'type': 'warning', 'text': 'El símbolo % NO calcula porcentaje tradicional. No sirve para hacer operaciones como 50% = 0.5 o 100 + 10%.'},
-        {'type': 'text', 'text': 'Es el operador de Módulo, que calcula el residuo de una división entera.'},
-        {'type': 'subtitle', 'text': 'Sintaxis (Operador Binario):'},
-        {'type': 'formula', 'text': 'A % B'},
-        {'type': 'example', 'expr': '10 % 3', 'res': '1.0', 'desc': 'Porque 10 / 3 = 3 y sobra 1.'},
-        {'type': 'example', 'expr': '5 % 2', 'res': '1.0', 'desc': 'Porque 5 / 2 = 2 y sobra 1.'},
-        {'type': 'subtitle', 'text': 'Cómo calcular porcentajes:'},
-        {'type': 'text', 'text': 'Usa operaciones aritméticas tradicionales:'},
-        {'type': 'example', 'expr': '200 * 15 / 100', 'res': '30.0', 'desc': 'Para calcular el 15% de 200.'},
-        {'type': 'example', 'expr': '150 * 1.10', 'res': '165.0', 'desc': 'Para sumarle el 10% a 150.'},
+        {'type': 'info', 'text': 'Modo de Ángulo: Cambia entre Grados (DEG) y Radianes (RAD) desde la barra de utilidades de la pantalla.'},
+        {'type': 'subtitle', 'text': 'Funciones Trigonométricas e Hiperbólicas:'},
+        {'type': 'example', 'expr': 'sin(x), cos(x), tan(x)', 'res': 'Trig. Directas', 'desc': 'Ej: sin(30) en DEG = 0.5'},
+        {'type': 'example', 'expr': 'arcsin(x), arccos(x), arctan(x)', 'res': 'Trig. Inversas', 'desc': 'Ej: arcsin(0.5) = 30°'},
+        {'type': 'example', 'expr': 'sinh(x), cosh(x), tanh(x)', 'res': 'Hiperbólicas', 'desc': 'Funciones sinh(x) = (e^x - e^-x)/2'},
+        {'type': 'subtitle', 'text': 'Logaritmos, Raíces y Factorial:'},
+        {'type': 'example', 'expr': 'ln(x), log(x), log2(x)', 'res': 'Logaritmos', 'desc': 'Natural (base e), común (base 10) y base 2.'},
+        {'type': 'example', 'expr': 'sqrt(x), cbrt(x), x^y', 'res': 'Exponenciales', 'desc': 'Raíz cuadrada, cúbica y potencias.'},
+        {'type': 'example', 'expr': '5!', 'res': '120.0', 'desc': 'Factorial entero (5 × 4 × 3 × 2 × 1)'},
+        {'type': 'warning', 'text': 'Operador de Módulo (%):\nCalcula el residuo de una división entera (Ej: 10 % 3 = 1.0). Para porcentajes usa multiplicación.'},
       ]
     },
     {
-      'title': 'Operadores Básicos',
-      'icon': Icons.calculate_outlined,
-      'color': Colors.blueAccent,
-      'content': [
-        {'type': 'text', 'text': 'Operaciones aritméticas clásicas de dos operandos:'},
-        {'type': 'example', 'expr': 'A + B', 'res': 'Suma', 'desc': 'Ej: 12.5 + 7.5 = 20.0 (También signo unario: +5)'},
-        {'type': 'example', 'expr': 'A - B', 'res': 'Resta', 'desc': 'Ej: 15 - 8 = 7.0 (También signo unario: -5)'},
-        {'type': 'example', 'expr': 'A * B', 'res': 'Multiplicación', 'desc': 'Se muestra como ×. Ej: 6 * 7 = 42.0'},
-        {'type': 'example', 'expr': 'A / B', 'res': 'División', 'desc': 'Se muestra como ÷. Lanza error si B = 0.'},
-      ]
-    },
-    {
-      'title': 'Potencias y Factorial',
-      'icon': Icons.bolt,
-      'color': Colors.amber,
-      'content': [
-        {'type': 'subtitle', 'text': 'Potenciación (^):'},
-        {'type': 'text', 'text': 'Eleva el operando izquierdo a la potencia del derecho.'},
-        {'type': 'example', 'expr': '2 ^ 3', 'res': '8.0', 'desc': '2 elevado al cubo.'},
-        {'type': 'example', 'expr': '9 ^ 0.5', 'res': '3.0', 'desc': 'Raíz cuadrada de 9.'},
-        {'type': 'subtitle', 'text': 'Factorial (!):'},
-        {'type': 'text', 'text': 'Multiplica un entero por sus enteros positivos menores (unario posfijo).'},
-        {'type': 'example', 'expr': '5!', 'res': '120.0', 'desc': '5 × 4 × 3 × 2 × 1.'},
-        {'type': 'warning', 'text': 'Límites del factorial:\n1. Debe ser un número entero.\n2. Debe ser no negativo (>= 0).\n3. Debe ser menor o igual a 170.'},
-      ]
-    },
-    {
-      'title': 'Multiplicación Implícita',
-      'icon': Icons.star_border,
-      'color': Colors.greenAccent,
-      'content': [
-        {'type': 'text', 'text': 'El motor de la calculadora inserta automáticamente la multiplicación (×) en:'},
-        {'type': 'example', 'expr': '2pi', 'res': '2 * pi', 'desc': 'Número seguido de constante.'},
-        {'type': 'example', 'expr': '2(3+4)', 'res': '2 * (3+4)', 'desc': 'Número seguido de paréntesis.'},
-        {'type': 'example', 'expr': '2sin(30)', 'res': '2 * sin(30)', 'desc': 'Número seguido de función.'},
-        {'type': 'example', 'expr': '(2+3)(4+5)', 'res': '(2+3) * (4+5)', 'desc': 'Paréntesis seguido de paréntesis.'},
-      ]
-    },
-    {
-      'title': 'Constantes Científicas',
-      'icon': Icons.functions,
-      'color': Colors.pinkAccent,
-      'content': [
-        {'type': 'text', 'text': 'Valores fijos de alta precisión integrados:'},
-        {'type': 'example', 'expr': 'pi o π', 'res': '3.1415926535...', 'desc': 'Relación diámetro-circunferencia.'},
-        {'type': 'example', 'expr': 'e', 'res': '2.7182818284...', 'desc': 'Base de logaritmo natural.'},
-      ]
-    },
-    {
-      'title': 'Funciones Científicas',
-      'icon': Icons.science_outlined,
-      'color': Colors.tealAccent,
-      'content': [
-        {'type': 'info', 'text': 'Modo de Ángulo (DEG / RAD):\nLas funciones trigonométricas usan Grados (DEG) o Radianes (RAD). Cambia este modo desde la pantalla principal.'},
-        {'type': 'subtitle', 'text': 'Trigonométricas:'},
-        {'type': 'example', 'expr': 'sin(x), cos(x), tan(x)', 'res': 'Directas', 'desc': 'Ej: sin(30) en DEG = 0.5. tan(90) en DEG da error.'},
-        {'type': 'example', 'expr': 'asin(x), acos(x), atan(x)', 'res': 'Inversas', 'desc': 'Ej: asin(0.5) en DEG = 30.0. Dominios asin/acos restringidos a [-1, 1].'},
-        {'type': 'subtitle', 'text': 'Logarítmicas y Raíces:'},
-        {'type': 'example', 'expr': 'ln(x)', 'res': 'Log. Natural', 'desc': 'Base e. Requiere x > 0.'},
-        {'type': 'example', 'expr': 'log(x)', 'res': 'Log. Común', 'desc': 'Base 10. Requiere x > 0.'},
-        {'type': 'example', 'expr': 'sqrt(x)', 'res': 'Raíz Cuadrada', 'desc': 'Requiere x >= 0.'},
-      ]
-    },
-    {
-      'title': 'Operaciones de Matrices',
+      'title': 'Capa 2: Calculadora Matricial y Vectorial',
       'icon': Icons.grid_on,
       'color': Colors.orangeAccent,
       'content': [
-        {'type': 'text', 'text': 'Operaciones con Matriz A y B (dimensiones de 1x1 a 2x2):'},
-        {'type': 'example', 'expr': 'A + B / A - B', 'res': 'Suma/Resta', 'desc': 'Requiere dimensiones idénticas.'},
-        {'type': 'example', 'expr': 'A × B', 'res': 'Multiplicación', 'desc': 'Columnas de A deben coincidir con filas de B.'},
-        {'type': 'example', 'expr': 'det(A) / det(B)', 'res': 'Determinante', 'desc': 'Solo para matrices cuadradas.'},
-        {'type': 'example', 'expr': 'Inv(A) / Inv(B)', 'res': 'Inversa', 'desc': 'Matriz cuadrada con determinante diferente de cero.'},
-        {'type': 'example', 'expr': 'Trans(A) / Trans(B)', 'res': 'Transpuesta', 'desc': 'Intercambia filas por columnas.'},
-        {'type': 'example', 'expr': 'k * A / k * B', 'res': 'Escalar', 'desc': 'Multiplica cada celda por una constante k.'},
+        {'type': 'subtitle', 'text': 'Matrices de 1x1 hasta 4x4:'},
+        {'type': 'text', 'text': 'Configura libremente las filas (F) y columnas (C) de Matriz A y Matriz B de 1x1 a 4x4.'},
+        {'type': 'example', 'expr': 'A + B / A - B', 'res': 'Suma / Resta', 'desc': 'Requiere dimensiones idénticas.'},
+        {'type': 'example', 'expr': 'A × B', 'res': 'Multiplicación', 'desc': 'Columnas de A deben ser iguales a filas de B.'},
+        {'type': 'example', 'expr': 'det(A), Inv(A), Aᵀ', 'res': 'Operaciones', 'desc': 'Determinante (hasta 4x4), Inversa y Transpuesta.'},
+        {'type': 'example', 'expr': 'tr(A), rk(A), Aⁿ', 'res': 'Avanzadas', 'desc': 'Traza diagonal, Rango de matriz y Potencia de matriz A^n.'},
+        {'type': 'subtitle', 'text': 'Operaciones Vectoriales (2D y 3D):'},
+        {'type': 'example', 'expr': 'u · v', 'res': 'Producto Escalar', 'desc': 'Devuelve un número escalar (u₁v₁ + u₂v₂ + u₃v₃).'},
+        {'type': 'example', 'expr': 'u × v', 'res': 'Producto Vectorial', 'desc': 'Vector ortogonal (definido en 3D).'},
+        {'type': 'example', 'expr': '||u||, ∠(u, v), û', 'res': 'Magnitud y Ángulo', 'desc': 'Norma euclidiana, ángulo entre vectores y vector unitario.'},
+      ]
+    },
+    {
+      'title': 'Capa 3: Calculadora Financiera y de Negocios',
+      'icon': Icons.attach_money,
+      'color': Colors.greenAccent,
+      'content': [
+        {'type': 'subtitle', 'text': 'Módulos Financieros Integrados:'},
+        {'type': 'example', 'expr': 'TVM (Valor del Dinero)', 'res': 'Solucionador', 'desc': 'Resuelve la incógnita deseada (PV, FV, PMT, N o i%).'},
+        {'type': 'example', 'expr': 'Interés Simple y Compuesto', 'res': 'Capitalización', 'desc': 'Cálculo de rendimientos con frecuencias anual, mensual o diaria.'},
+        {'type': 'example', 'expr': 'ROI, Margen y Markup', 'res': 'Rentabilidad', 'desc': 'Cálculo de retorno de inversión %, margen bruto y sobreprecio %.'},
+        {'type': 'example', 'expr': 'Punto de Equilibrio', 'res': 'Break-Even', 'desc': 'Calcula las unidades mínimas y ventas requeridas para cubrir costos fijos.'},
+        {'type': 'example', 'expr': 'Tabla de Amortización', 'res': 'Préstamos', 'desc': 'Genera la tabla mensual detallada de cuotas, capital, interés y saldo.'},
+        {'type': 'example', 'expr': 'VAN (NPV) y TIR (IRR)', 'res': 'Inversión', 'desc': 'Evalúa proyectos de inversión con flujos de caja y tasa de descuento.'},
+      ]
+    },
+    {
+      'title': 'Capa 4: Ciencia Física (Mecánica y Electricidad)',
+      'icon': Icons.science,
+      'color': Colors.blueAccent,
+      'content': [
+        {'type': 'subtitle', 'text': 'Mecánica Clásica:'},
+        {'type': 'example', 'expr': 'MRUA (v, d)', 'res': 'Cinemática', 'desc': 'Velocidad final v = v₀ + at, distancia d = v₀t + ½at².'},
+        {'type': 'example', 'expr': 'F = m · a', 'res': 'Leyes de Newton', 'desc': 'Fuerza, masa, fricción fk = μN, peso W = mg.'},
+        {'type': 'example', 'expr': 'W, K, U, P', 'res': 'Trabajo & Energía', 'desc': 'Trabajo W = Fd cos(θ), Energía cinética ½mv², Potencial mgh.'},
+        {'type': 'subtitle', 'text': 'Electricidad y Magnetismo:'},
+        {'type': 'example', 'expr': 'V = I · R, P = V · I', 'res': 'Ley de Ohm', 'desc': 'Voltaje, corriente, resistencia y potencia disipada.'},
+        {'type': 'example', 'expr': 'Fuerza Electrostática', 'res': 'Ley de Coulomb', 'desc': 'Fuerza entre cargas puntuales F = kₑ |q₁q₂| / r².'},
+        {'type': 'example', 'expr': 'Fuerza Magnética', 'res': 'Campo Magnético', 'desc': 'Fuerza sobre carga en movimiento F = |q|vB sin(θ).'},
+        {'type': 'subtitle', 'text': 'Nota y Glosario de Iniciales de Unidades de Medida (SI):'},
+        {'type': 'info', 'text': 'Significados de las abreviaturas empleadas en las entradas, procesos y resultados:'},
+        {'type': 'example', 'expr': 'm / s', 'res': 'Metro / Segundo', 'desc': 'Distancia (m) y Tiempo (s) - Magnitudes fundamentales SI.'},
+        {'type': 'example', 'expr': 'kg / m/s / m/s²', 'res': 'Masa / Vel. / Aceleración', 'desc': 'Kilogramo (kg), Metros por segundo (m/s) y Aceleración (m/s²).'},
+        {'type': 'example', 'expr': 'N / J / W', 'res': 'Newton / Joule / Watt', 'desc': 'Fuerza (1 N = 1 kg·m/s²), Trabajo/Energía (1 J = 1 N·m), Potencia (1 W = 1 J/s).'},
+        {'type': 'example', 'expr': 'V / A / Ω', 'res': 'Voltio / Amperio / Ohmio', 'desc': 'Voltaje (1 V = 1 W/A), Corriente (1 A = 1 C/s), Resistencia (1 Ω = 1 V/A).'},
+        {'type': 'example', 'expr': 'C / N/C / T / F', 'res': 'Coulomb / Campo / Tesla / Faradio', 'desc': 'Carga (C), Campo Eléctrico (N/C = V/m), Campo Magnético (T) y Capacitancia (F = C/V).'},
+        {'type': 'example', 'expr': 'kg·m/s / deg (°)', 'res': 'Momento / Grados', 'desc': 'Cantidad de movimiento (kg·m/s) y Ángulo sexagesimal (180° = π rad).'},
+      ]
+    },
+    {
+      'title': 'Capa 5: Graficadora en 4 Cuadrantes & 3D (x, y, z)',
+      'icon': Icons.show_chart,
+      'color': Colors.pinkAccent,
+      'content': [
+        {'type': 'subtitle', 'text': 'Plano Cartesiano 2D y Espacio 3D (x, y, z):'},
+        {'type': 'text', 'text': 'Visualiza funciones bidimensionales y tridimensionales z = f(x, y).'},
+        {'type': 'example', 'expr': 'f₁(x), f₂(x), f₃(x)', 'res': 'Multi-Función 2D', 'desc': 'Trazado simultáneo de hasta 3 funciones con código de color.'},
+        {'type': 'example', 'expr': 'z = f(x, y)', 'res': 'Superficies 3D', 'desc': 'Graficación de cualquier función 3D con rotación interactiva en pantalla.'},
+        {'type': 'example', 'expr': 'Analizador de Raíces 3D', 'res': 'Raíces Reales y Complejas', 'desc': 'Detecta raíces reales en el plano z = 0 e identifica la existencia de soluciones complejas/imaginarias en ℂ.'},
+        {'type': 'example', 'expr': 'Pan, Zoom & Trazador', 'res': 'Inspección', 'desc': 'Arrastra la pantalla para rotar en 3D o moverte en 2D e inspeccionar coordenadas.'},
       ]
     }
   ];
@@ -114,26 +115,87 @@ class _ManualScreenState extends State<ManualScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
+    final secondaryText = isDark ? Colors.white60 : Colors.black54;
+
+    final filterLabels = [
+      'Todas',
+      'C1: Científica',
+      'C2: Matricial',
+      'C3: Financiera',
+      'C4: Física',
+      'C5: Graficadora 3D',
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Encabezado
-        Text(
-          'Manual de Sintaxis',
-          style: GoogleFonts.outfit(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: primaryText,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Manual de Uso por Capa',
+              style: GoogleFonts.outfit(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: primaryText,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Barra de Filtros Rápidos por Capa
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: List.generate(filterLabels.length, (idx) {
+              final catIndex = idx - 1;
+              final isSelected = _selectedFilterCategory == catIndex;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _selectedFilterCategory = catIndex;
+                      _expandedIndex = catIndex >= 0 ? catIndex : 0;
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0xFFC084FC)
+                          : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFFC084FC)
+                            : (isDark ? Colors.white12 : Colors.black12),
+                      ),
+                    ),
+                    child: Text(
+                      filterLabels[idx],
+                      style: GoogleFonts.outfit(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? Colors.white : secondaryText,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
         const SizedBox(height: 12),
-        // Lista de secciones
         Expanded(
           child: ListView.builder(
             physics: const BouncingScrollPhysics(),
             itemCount: _sections.length,
             itemBuilder: (context, index) {
+              if (_selectedFilterCategory != -1 && _selectedFilterCategory != index) {
+                return const SizedBox.shrink();
+              }
               final section = _sections[index];
               final isExpanded = _expandedIndex == index;
               final iconColor = section['color'] as Color;
@@ -145,7 +207,6 @@ class _ManualScreenState extends State<ManualScreen> {
                   borderRadius: 16,
                   child: Column(
                     children: [
-                      // Cabecera clicable
                       InkWell(
                         onTap: () {
                           setState(() {
@@ -190,7 +251,6 @@ class _ManualScreenState extends State<ManualScreen> {
                           ),
                         ),
                       ),
-                      // Contenido expandible
                       AnimatedCrossFade(
                         firstChild: const SizedBox.shrink(),
                         secondChild: Padding(
@@ -238,26 +298,6 @@ class _ManualScreenState extends State<ManualScreen> {
             child: Text(
               text,
               style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: primaryText),
-            ),
-          );
-        case 'formula':
-          return Container(
-            margin: const EdgeInsets.symmetric(vertical: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              text,
-              style: GoogleFonts.outfit(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.0,
-                color: const Color(0xFFC084FC),
-              ),
             ),
           );
         case 'warning':
@@ -315,7 +355,9 @@ class _ManualScreenState extends State<ManualScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

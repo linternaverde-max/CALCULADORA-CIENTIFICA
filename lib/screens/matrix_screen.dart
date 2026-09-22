@@ -10,35 +10,46 @@ class MatrixScreen extends StatefulWidget {
   const MatrixScreen({super.key, required this.state});
 
   @override
-  _MatrixScreenState createState() => _MatrixScreenState();
+  State<MatrixScreen> createState() => _MatrixScreenState();
 }
 
-class _MatrixScreenState extends State<MatrixScreen> {
+class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderStateMixin {
   late List<List<TextEditingController>> _controllersA;
   late List<List<TextEditingController>> _controllersB;
   late TextEditingController _controllerK;
+  late TextEditingController _controllerP;
+
+  // Vector Controllers
+  late List<TextEditingController> _controllersU;
+  late List<TextEditingController> _controllersV;
+
+  int _selectedMode = 0; // 0: Matrices, 1: Vectores
 
   @override
   void initState() {
     super.initState();
-    // Inicializar controladores
+    // 4x4 Controllers
     _controllersA = List.generate(
-      2,
+      4,
       (r) => List.generate(
-        2,
+        4,
         (c) => TextEditingController(text: _formatValue(widget.state.matrixA[r][c])),
       ),
     );
     _controllersB = List.generate(
-      2,
+      4,
       (r) => List.generate(
-        2,
+        4,
         (c) => TextEditingController(text: _formatValue(widget.state.matrixB[r][c])),
       ),
     );
     _controllerK = TextEditingController(text: _formatValue(widget.state.scalarK));
+    _controllerP = TextEditingController(text: widget.state.matrixPowerP.toString());
 
-    // Escuchar cambios de estado para sincronizar valores
+    // Vector 3D Controllers
+    _controllersU = List.generate(3, (i) => TextEditingController(text: _formatValue(widget.state.vectorU[i])));
+    _controllersV = List.generate(3, (i) => TextEditingController(text: _formatValue(widget.state.vectorV[i])));
+
     widget.state.addListener(_onStateChanged);
   }
 
@@ -56,6 +67,13 @@ class _MatrixScreenState extends State<MatrixScreen> {
       }
     }
     _controllerK.dispose();
+    _controllerP.dispose();
+    for (var ctrl in _controllersU) {
+      ctrl.dispose();
+    }
+    for (var ctrl in _controllersV) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
@@ -73,33 +91,32 @@ class _MatrixScreenState extends State<MatrixScreen> {
   }
 
   void _syncControllers() {
-    // Sincronizar Matrix A
-    for (int r = 0; r < 2; r++) {
-      for (int c = 0; c < 2; c++) {
-        final val = widget.state.matrixA[r][c];
-        final ctrl = _controllersA[r][c];
-        final double? ctrlVal = double.tryParse(ctrl.text);
-        if (ctrlVal != val) {
-          ctrl.text = _formatValue(val);
+    for (int r = 0; r < 4; r++) {
+      for (int c = 0; c < 4; c++) {
+        final valA = widget.state.matrixA[r][c];
+        if (double.tryParse(_controllersA[r][c].text) != valA) {
+          _controllersA[r][c].text = _formatValue(valA);
+        }
+        final valB = widget.state.matrixB[r][c];
+        if (double.tryParse(_controllersB[r][c].text) != valB) {
+          _controllersB[r][c].text = _formatValue(valB);
         }
       }
     }
-    // Sincronizar Matrix B
-    for (int r = 0; r < 2; r++) {
-      for (int c = 0; c < 2; c++) {
-        final val = widget.state.matrixB[r][c];
-        final ctrl = _controllersB[r][c];
-        final double? ctrlVal = double.tryParse(ctrl.text);
-        if (ctrlVal != val) {
-          ctrl.text = _formatValue(val);
-        }
-      }
-    }
-    // Sincronizar Escalar K
     final valK = widget.state.scalarK;
-    final double? ctrlKVal = double.tryParse(_controllerK.text);
-    if (ctrlKVal != valK) {
+    if (double.tryParse(_controllerK.text) != valK) {
       _controllerK.text = valK % 1 == 0 ? valK.toInt().toString() : valK.toString();
+    }
+    _controllerP.text = widget.state.matrixPowerP.toString();
+
+    // Sincronizar Vectores
+    for (int i = 0; i < widget.state.vectorDimension; i++) {
+      if (i < widget.state.vectorU.length && double.tryParse(_controllersU[i].text) != widget.state.vectorU[i]) {
+        _controllersU[i].text = _formatValue(widget.state.vectorU[i]);
+      }
+      if (i < widget.state.vectorV.length && double.tryParse(_controllersV[i].text) != widget.state.vectorV[i]) {
+        _controllersV[i].text = _formatValue(widget.state.vectorV[i]);
+      }
     }
   }
 
@@ -113,17 +130,19 @@ class _MatrixScreenState extends State<MatrixScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Encabezado del panel de matrices
               _buildHeader(),
+              const SizedBox(height: 12),
+              _buildModeSelector(),
               const SizedBox(height: 16),
-              // Matrices A y B lado a lado o apiladas
-              _buildMatricesLayout(context),
-              const SizedBox(height: 20),
-              // Botones de Operaciones
-              _buildOperationsPanel(context),
-              const SizedBox(height: 20),
-              // Matriz Resultado
-              _buildResultPanel(),
+              if (_selectedMode == 0) ...[
+                _buildMatricesLayout(context),
+                const SizedBox(height: 20),
+                _buildOperationsPanel(context),
+                const SizedBox(height: 20),
+                _buildMatrixResultPanel(),
+              ] else ...[
+                _buildVectorSection(context),
+              ],
             ],
           ),
         );
@@ -139,32 +158,97 @@ class _MatrixScreenState extends State<MatrixScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          'Calculadora de Matrices',
+          'Matricial & Vectorial (Capa 2)',
           style: GoogleFonts.outfit(
             fontSize: 20,
             fontWeight: FontWeight.w600,
             color: primaryText,
           ),
         ),
-        Row(
-          children: [
-            // Botón de Swap A <-> B
-            _buildIconButton(
-              icon: Icons.swap_horiz,
-              label: 'A ↔ B',
-              onTap: () => widget.state.swapMatrices(),
-            ),
-            const SizedBox(width: 8),
-            // Botón de Limpiar
-            _buildIconButton(
-              icon: Icons.delete_outline,
-              label: 'Limpiar',
-              textColor: Colors.redAccent,
-              onTap: () => widget.state.clearMatrices(),
-            ),
-          ],
-        )
+        if (_selectedMode == 0)
+          Row(
+            children: [
+              _buildIconButton(
+                icon: Icons.swap_horiz,
+                label: 'A ↔ B',
+                onTap: () => widget.state.swapMatrices(),
+              ),
+              const SizedBox(width: 8),
+              _buildIconButton(
+                icon: Icons.delete_outline,
+                label: 'Limpiar',
+                textColor: Colors.redAccent,
+                onTap: () => widget.state.clearMatrices(),
+              ),
+            ],
+          )
       ],
+    );
+  }
+
+  Widget _buildModeSelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryText = isDark ? Colors.white60 : Colors.black54;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _selectedMode = 0),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedMode == 0
+                      ? (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Matrices (1x1 a 4x4)',
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: _selectedMode == 0 ? FontWeight.bold : FontWeight.w500,
+                    color: _selectedMode == 0 ? const Color(0xFFC084FC) : secondaryText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _selectedMode = 1),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedMode == 1
+                      ? (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Vectores (2D y 3D)',
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: _selectedMode == 1 ? FontWeight.bold : FontWeight.w500,
+                    color: _selectedMode == 1 ? const Color(0xFFC084FC) : secondaryText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -207,7 +291,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
   }
 
   Widget _buildMatricesLayout(BuildContext context) {
-    final bool isNarrow = MediaQuery.of(context).size.width < 600;
+    final bool isNarrow = MediaQuery.of(context).size.width < 650;
 
     if (isNarrow) {
       return Column(
@@ -254,7 +338,6 @@ class _MatrixScreenState extends State<MatrixScreen> {
                   color: primaryText.withValues(alpha: 0.9),
                 ),
               ),
-              // Selectores de dimensión
               Row(
                 children: [
                   Text('F:', style: GoogleFonts.outfit(fontSize: 12, color: secondaryText)),
@@ -291,25 +374,22 @@ class _MatrixScreenState extends State<MatrixScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          // Cuadrícula de Inputs
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Corchete Izquierdo
                 Text(
                   '[',
                   style: GoogleFonts.outfit(
-                    fontSize: rows == 2 ? 80 : 44,
+                    fontSize: rows * 35.0,
                     fontWeight: FontWeight.w200,
                     color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
                   ),
                 ),
-                const SizedBox(width: 6),
-                // Celdas
+                const SizedBox(width: 4),
                 SizedBox(
-                  width: 140,
+                  width: cols * 45.0,
                   child: Column(
                     children: List.generate(rows, (r) {
                       return Row(
@@ -318,7 +398,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
                           return Expanded(
                             child: Container(
                               height: 36,
-                              margin: const EdgeInsets.all(4),
+                              margin: const EdgeInsets.all(3),
                               child: TextField(
                                 controller: ctrl,
                                 keyboardType: const TextInputType.numberWithOptions(
@@ -327,7 +407,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
                                 ),
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   color: primaryText,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -339,11 +419,11 @@ class _MatrixScreenState extends State<MatrixScreen> {
                                   hintStyle: GoogleFonts.outfit(color: tertiaryText),
                                   enabledBorder: OutlineInputBorder(
                                     borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                 ),
                                 onChanged: (val) {
@@ -362,12 +442,11 @@ class _MatrixScreenState extends State<MatrixScreen> {
                     }),
                   ),
                 ),
-                const SizedBox(width: 6),
-                // Corchete Derecho
+                const SizedBox(width: 4),
                 Text(
                   ']',
                   style: GoogleFonts.outfit(
-                    fontSize: rows == 2 ? 80 : 44,
+                    fontSize: rows * 35.0,
                     fontWeight: FontWeight.w200,
                     color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
                   ),
@@ -402,6 +481,8 @@ class _MatrixScreenState extends State<MatrixScreen> {
           items: const [
             DropdownMenuItem(value: 1, child: Text('1')),
             DropdownMenuItem(value: 2, child: Text('2')),
+            DropdownMenuItem(value: 3, child: Text('3')),
+            DropdownMenuItem(value: 4, child: Text('4')),
           ],
           onChanged: onChanged,
         ),
@@ -419,7 +500,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Operaciones',
+            'Operaciones Matriciales',
             style: GoogleFonts.outfit(
               fontSize: 14,
               fontWeight: FontWeight.bold,
@@ -427,7 +508,6 @@ class _MatrixScreenState extends State<MatrixScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          // Fila 1: A+B, A-B, A*B
           Row(
             children: [
               _buildOpButton('A + B', () => widget.state.matrixAdd()),
@@ -436,25 +516,26 @@ class _MatrixScreenState extends State<MatrixScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          // Fila 2: det(A), A^-1, A^T
           Row(
             children: [
               _buildOpButton('det(A)', () => widget.state.matrixDeterminant('a'), isSecondary: true),
               _buildOpButton('A⁻¹', () => widget.state.matrixInverse('a'), isSecondary: true),
               _buildOpButton('Aᵀ', () => widget.state.matrixTranspose('a'), isSecondary: true),
+              _buildOpButton('tr(A)', () => widget.state.matrixTrace('a'), isSecondary: true),
+              _buildOpButton('rk(A)', () => widget.state.matrixRank('a'), isSecondary: true),
             ],
           ),
           const SizedBox(height: 6),
-          // Fila 3: det(B), B^-1, B^T
           Row(
             children: [
               _buildOpButton('det(B)', () => widget.state.matrixDeterminant('b'), isSecondary: true),
               _buildOpButton('B⁻¹', () => widget.state.matrixInverse('b'), isSecondary: true),
               _buildOpButton('Bᵀ', () => widget.state.matrixTranspose('b'), isSecondary: true),
+              _buildOpButton('tr(B)', () => widget.state.matrixTrace('b'), isSecondary: true),
+              _buildOpButton('rk(B)', () => widget.state.matrixRank('b'), isSecondary: true),
             ],
           ),
           const SizedBox(height: 12),
-          // Multiplicación Escalar
           _buildScalarRow(),
         ],
       ),
@@ -475,25 +556,25 @@ class _MatrixScreenState extends State<MatrixScreen> {
 
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: ElevatedButton(
           onPressed: onTap,
           style: ElevatedButton.styleFrom(
             backgroundColor: bgColor,
             foregroundColor: fgColor,
             elevation: 0,
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(
-                color: borderColor,
-              ),
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: borderColor),
             ),
           ),
           child: Text(
             label,
             style: GoogleFonts.outfit(
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -516,19 +597,16 @@ class _MatrixScreenState extends State<MatrixScreen> {
       ),
       child: Row(
         children: [
-          Text(
-            'Escalar k:',
-            style: GoogleFonts.outfit(fontSize: 13, color: secondaryText),
-          ),
-          const SizedBox(width: 8),
+          Text('k:', style: GoogleFonts.outfit(fontSize: 13, color: secondaryText)),
+          const SizedBox(width: 4),
           SizedBox(
-            width: 70,
-            height: 32,
+            width: 50,
+            height: 30,
             child: TextField(
               controller: _controllerK,
               keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(fontSize: 13, color: primaryText, fontWeight: FontWeight.bold),
+              style: GoogleFonts.outfit(fontSize: 12, color: primaryText, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
                 filled: true,
                 fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
@@ -544,43 +622,46 @@ class _MatrixScreenState extends State<MatrixScreen> {
               ),
               onChanged: (val) {
                 final double? parsed = double.tryParse(val);
-                if (parsed != null) {
-                  widget.state.updateScalarK(parsed);
-                }
+                if (parsed != null) widget.state.updateScalarK(parsed);
               },
             ),
           ),
-          const SizedBox(width: 8),
-          // Botón usar calculadora
-          InkWell(
-            onTap: () {
-              widget.state.importKFromCalculator();
-              _controllerK.text = widget.state.scalarK % 1 == 0 
-                  ? widget.state.scalarK.toInt().toString() 
-                  : widget.state.scalarK.toString();
-            },
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(6),
+          const SizedBox(width: 4),
+          _buildScalarOpButton('k·A', () => widget.state.matrixScalarMultiply('a')),
+          const SizedBox(width: 4),
+          _buildScalarOpButton('k·B', () => widget.state.matrixScalarMultiply('b')),
+          const Spacer(),
+          Text('Pot n:', style: GoogleFonts.outfit(fontSize: 13, color: secondaryText)),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 40,
+            height: 30,
+            child: TextField(
+              controller: _controllerP,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(fontSize: 12, color: primaryText, fontWeight: FontWeight.bold),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
+                contentPadding: EdgeInsets.zero,
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1)),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: const BorderSide(color: Color(0xFF6366F1)),
+                  borderRadius: BorderRadius.circular(6),
+                ),
               ),
-              child: Text(
-                'Usar Calcu',
-                style: GoogleFonts.outfit(fontSize: 11, color: secondaryText, fontWeight: FontWeight.bold),
-              ),
+              onChanged: (val) {
+                final int? parsed = int.tryParse(val);
+                if (parsed != null && parsed >= 0) widget.state.updateMatrixPowerP(parsed);
+              },
             ),
           ),
-          const Spacer(),
-          // Acciones k * A y k * B
-          Row(
-            children: [
-              _buildScalarOpButton('k · A', () => widget.state.matrixScalarMultiply('a')),
-              const SizedBox(width: 4),
-              _buildScalarOpButton('k · B', () => widget.state.matrixScalarMultiply('b')),
-            ],
-          )
+          const SizedBox(width: 4),
+          _buildScalarOpButton('Aⁿ', () => widget.state.matrixPower('a')),
         ],
       ),
     );
@@ -594,7 +675,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
         backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
         foregroundColor: isDark ? Colors.white : const Color(0xFF0F0C1B),
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(
@@ -604,12 +685,12 @@ class _MatrixScreenState extends State<MatrixScreen> {
       ),
       child: Text(
         label,
-        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
       ),
     );
   }
 
-  Widget _buildResultPanel() {
+  Widget _buildMatrixResultPanel() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final secondaryText = isDark ? Colors.white.withValues(alpha: 0.8) : Colors.black.withValues(alpha: 0.8);
     final hasResult = widget.state.matrixResult != null || widget.state.scalarResult != null || widget.state.matrixError != null;
@@ -628,9 +709,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Caja de contenido del resultado
           _buildResultContent(),
-          // Acciones de destino si hay un resultado válido (y no es error)
           if (hasResult && widget.state.matrixError == null) ...[
             const SizedBox(height: 16),
             Divider(color: isDark ? Colors.white10 : Colors.black12),
@@ -705,19 +784,17 @@ class _MatrixScreenState extends State<MatrixScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Corchete Izquierdo
             Text(
               '[',
               style: GoogleFonts.outfit(
-                fontSize: rCount == 2 ? 80 : 44,
+                fontSize: rCount * 35.0,
                 fontWeight: FontWeight.w200,
                 color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
               ),
             ),
-            const SizedBox(width: 6),
-            // Rejilla de Celdas
+            const SizedBox(width: 4),
             SizedBox(
-              width: 140,
+              width: cCount * 45.0,
               child: Column(
                 children: List.generate(rCount, (r) {
                   return Row(
@@ -725,10 +802,10 @@ class _MatrixScreenState extends State<MatrixScreen> {
                       return Expanded(
                         child: Container(
                           height: 36,
-                          margin: const EdgeInsets.all(4),
+                          margin: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             color: isDark ? Colors.white.withValues(alpha: 0.02) : Colors.black.withValues(alpha: 0.02),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06)),
                           ),
                           child: Center(
@@ -748,12 +825,11 @@ class _MatrixScreenState extends State<MatrixScreen> {
                 }),
               ),
             ),
-            const SizedBox(width: 6),
-            // Corchete Derecho
+            const SizedBox(width: 4),
             Text(
               ']',
               style: GoogleFonts.outfit(
-                fontSize: rCount == 2 ? 80 : 44,
+                fontSize: rCount * 35.0,
                 fontWeight: FontWeight.w200,
                 color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
               ),
@@ -763,10 +839,9 @@ class _MatrixScreenState extends State<MatrixScreen> {
       );
     }
 
-    // Placeholder por defecto
     return Center(
       child: Text(
-        'Selecciona una operación de matriz para calcular el resultado.',
+        'Selecciona una operación para calcular el resultado.',
         style: GoogleFonts.outfit(
           fontSize: 13,
           color: tertiaryText,
@@ -787,9 +862,6 @@ class _MatrixScreenState extends State<MatrixScreen> {
         ? const Color(0xFF6366F1) 
         : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05));
     final Color fgColor = isAccent ? Colors.white : (isDark ? Colors.white : const Color(0xFF0F0C1B));
-    final Color borderColor = isAccent 
-        ? Colors.indigo.withValues(alpha: 0.5) 
-        : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08));
 
     return Expanded(
       child: ElevatedButton(
@@ -801,18 +873,198 @@ class _MatrixScreenState extends State<MatrixScreen> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: BorderSide(
-              color: borderColor,
-            ),
           ),
         ),
         child: Text(
           label,
-          style: GoogleFonts.outfit(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // SECCIÓN DE OPERACIONES VECTORIALES (2D y 3D)
+  // ==========================================
+
+  Widget _buildVectorSection(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassContainer(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Vectores (u y v)',
+                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: primaryText),
+                  ),
+                  Row(
+                    children: [
+                      Text('Dimensión: ', style: GoogleFonts.outfit(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54)),
+                      DropdownButton<int>(
+                        value: widget.state.vectorDimension,
+                        dropdownColor: isDark ? const Color(0xFF1E1B2E) : Colors.white,
+                        style: GoogleFonts.outfit(fontSize: 12, color: primaryText, fontWeight: FontWeight.bold),
+                        items: const [
+                          DropdownMenuItem(value: 2, child: Text('2D (x, y)')),
+                          DropdownMenuItem(value: 3, child: Text('3D (x, y, z)')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) widget.state.setVectorDimension(val);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildVectorInputBox('u', _controllersU, widget.state.vectorU, (idx, val) => widget.state.setVectorUValue(idx, val)),
+              const SizedBox(height: 12),
+              _buildVectorInputBox('v', _controllersV, widget.state.vectorV, (idx, val) => widget.state.setVectorVValue(idx, val)),
+            ],
           ),
         ),
+        const SizedBox(height: 16),
+        GlassContainer(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Operaciones Vectoriales',
+                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : Colors.black54),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _buildOpButton('u + v', () => widget.state.calculateVectorAdd()),
+                  _buildOpButton('u − v', () => widget.state.calculateVectorSubtract()),
+                  _buildOpButton('u · v', () => widget.state.calculateVectorDotProduct()),
+                  if (widget.state.vectorDimension == 3)
+                    _buildOpButton('u × v', () => widget.state.calculateVectorCrossProduct()),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  _buildOpButton('||u||', () => widget.state.calculateVectorMagnitude('u'), isSecondary: true),
+                  _buildOpButton('||v||', () => widget.state.calculateVectorMagnitude('v'), isSecondary: true),
+                  _buildOpButton('∠(u, v)', () => widget.state.calculateVectorAngle(), isSecondary: true),
+                  _buildOpButton('û_u', () => widget.state.calculateVectorUnit('u'), isSecondary: true),
+                  _buildOpButton('v̂_v', () => widget.state.calculateVectorUnit('v'), isSecondary: true),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildVectorResultPanel(),
+      ],
+    );
+  }
+
+  Widget _buildVectorInputBox(
+    String name,
+    List<TextEditingController> controllers,
+    List<double> values,
+    void Function(int idx, double val) onChanged,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryText = isDark ? Colors.white : const Color(0xFF0F0C1B);
+    final labels = ['x', 'y', 'z'];
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 30,
+          child: Text(
+            '$name:',
+            style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFFC084FC)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Row(
+            children: List.generate(widget.state.vectorDimension, (i) {
+              return Expanded(
+                child: Container(
+                  height: 36,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  child: TextField(
+                    controller: controllers[i],
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.outfit(fontSize: 13, color: primaryText, fontWeight: FontWeight.bold),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
+                      contentPadding: EdgeInsets.zero,
+                      hintText: labels[i],
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1)),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: const BorderSide(color: Color(0xFF6366F1)),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onChanged: (val) {
+                      final double parsed = double.tryParse(val) ?? 0.0;
+                      onChanged(i, parsed);
+                    },
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVectorResultPanel() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return GlassContainer(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Resultado Vectorial',
+            style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : Colors.black87),
+          ),
+          const SizedBox(height: 12),
+          if (widget.state.vectorError != null)
+            Text(widget.state.vectorError!, style: GoogleFonts.outfit(fontSize: 13, color: Colors.redAccent), textAlign: TextAlign.center)
+          else if (widget.state.scalarResult != null)
+            Text(
+              MatrixOps.formatDouble(widget.state.scalarResult!),
+              style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.bold, color: const Color(0xFFC084FC)),
+              textAlign: TextAlign.center,
+            )
+          else if (widget.state.vectorResult != null)
+            Text(
+              MatrixOps.formatVector(widget.state.vectorResult!),
+              style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF6366F1)),
+              textAlign: TextAlign.center,
+            )
+          else
+            Text(
+              'Selecciona una operación de vectores.',
+              style: GoogleFonts.outfit(fontSize: 13, color: isDark ? Colors.white38 : Colors.black38),
+              textAlign: TextAlign.center,
+            ),
+        ],
       ),
     );
   }
