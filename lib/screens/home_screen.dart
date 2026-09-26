@@ -334,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 padding: const EdgeInsets.all(8),
-                margin: const EdgeInsets.only(right: 12),
+                margin: const EdgeInsets.only(right: 8),
                 decoration: BoxDecoration(
                   color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(8),
@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     Text(
                       'Calculadora ',
                       style: GoogleFonts.outfit(
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.w400,
                         color: primaryText,
                       ),
@@ -367,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       child: Text(
                         'Multicapa 5D',
                         style: GoogleFonts.outfit(
-                          fontSize: 22,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
@@ -378,10 +378,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
             const SizedBox(width: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            FittedBox(
+              fit: BoxFit.scaleDown,
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   InkWell(
                     onTap: () {
@@ -393,8 +392,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      margin: const EdgeInsets.only(right: 6),
                       decoration: BoxDecoration(
                         color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(12),
@@ -402,12 +401,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.menu_book, color: Color(0xFFC084FC), size: 16),
-                          const SizedBox(width: 6),
+                          const Icon(Icons.menu_book, color: Color(0xFFC084FC), size: 14),
+                          const SizedBox(width: 4),
                           Text(
                             '📖 Manual',
                             style: GoogleFonts.outfit(
-                              fontSize: 12,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: primaryText,
                             ),
@@ -420,33 +419,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: _showLayerSelectorModal,
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: (currentLayer['color'] as Color).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: (currentLayer['color'] as Color).withValues(alpha: 0.4), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (currentLayer['color'] as Color).withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Row(
                         children: [
-                          Icon(currentLayer['icon'] as IconData, color: currentLayer['color'] as Color, size: 18),
-                          const SizedBox(width: 8),
+                          Icon(currentLayer['icon'] as IconData, color: currentLayer['color'] as Color, size: 16),
+                          const SizedBox(width: 6),
                           Text(
-                            currentLayer['title'] as String,
+                            currentLayer['shortTitle'] as String,
                             style: GoogleFonts.outfit(
-                              fontSize: 13,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: currentLayer['color'] as Color,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.unfold_more, color: currentLayer['color'] as Color, size: 16),
+                          const SizedBox(width: 2),
+                          Icon(Icons.unfold_more, color: currentLayer['color'] as Color, size: 14),
                         ],
                       ),
                     ),
