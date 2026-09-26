@@ -222,6 +222,8 @@ class HistoryScreen extends StatelessWidget {
           'textColor': isDark ? Colors.amberAccent : Colors.amber.shade900,
         };
       case 'financial':
+      case 'business':
+      case 'accounting':
         return {
           'label': 'CAPA 3: FINANCIERA',
           'color': Colors.green,
@@ -234,6 +236,7 @@ class HistoryScreen extends StatelessWidget {
           'textColor': isDark ? Colors.cyanAccent : Colors.blue.shade800,
         };
       case 'grapher':
+      case 'graph':
         return {
           'label': 'CAPA 5: GRAFICADORA',
           'color': Colors.pink,

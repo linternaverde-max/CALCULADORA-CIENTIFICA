@@ -28,7 +28,6 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    // 4x4 Controllers
     _controllersA = List.generate(
       4,
       (r) => List.generate(
@@ -382,14 +381,14 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
                 Text(
                   '[',
                   style: GoogleFonts.outfit(
-                    fontSize: rows * 35.0,
+                    fontSize: rows == 1 ? 44 : (rows == 2 ? 80 : (rows == 3 ? 116 : 152)),
                     fontWeight: FontWeight.w200,
                     color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
                   ),
                 ),
                 const SizedBox(width: 4),
                 SizedBox(
-                  width: cols * 45.0,
+                  width: cols * 52.0,
                   child: Column(
                     children: List.generate(rows, (r) {
                       return Row(
@@ -407,7 +406,7 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
                                 ),
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 13,
+                                  fontSize: cols > 3 ? 12 : 14,
                                   color: primaryText,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -416,7 +415,7 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
                                   fillColor: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.03),
                                   contentPadding: EdgeInsets.zero,
                                   hintText: '0',
-                                  hintStyle: GoogleFonts.outfit(color: tertiaryText),
+                                  hintStyle: GoogleFonts.outfit(color: tertiaryText, fontSize: cols > 3 ? 11 : 13),
                                   enabledBorder: OutlineInputBorder(
                                     borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
                                     borderRadius: BorderRadius.circular(6),
@@ -446,7 +445,7 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
                 Text(
                   ']',
                   style: GoogleFonts.outfit(
-                    fontSize: rows * 35.0,
+                    fontSize: rows == 1 ? 44 : (rows == 2 ? 80 : (rows == 3 ? 116 : 152)),
                     fontWeight: FontWeight.w200,
                     color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
                   ),
@@ -787,14 +786,14 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
             Text(
               '[',
               style: GoogleFonts.outfit(
-                fontSize: rCount * 35.0,
+                fontSize: rCount == 1 ? 44 : (rCount == 2 ? 80 : (rCount == 3 ? 116 : 152)),
                 fontWeight: FontWeight.w200,
                 color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
               ),
             ),
             const SizedBox(width: 4),
             SizedBox(
-              width: cCount * 45.0,
+              width: cCount * 62.0,
               child: Column(
                 children: List.generate(rCount, (r) {
                   return Row(
@@ -809,12 +808,18 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
                             border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06)),
                           ),
                           child: Center(
-                            child: Text(
-                              MatrixOps.formatDouble(res[r][c]),
-                              style: GoogleFonts.outfit(
-                                fontSize: 13,
-                                color: primaryText.withValues(alpha: 0.9),
-                                fontWeight: FontWeight.bold,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  MatrixOps.formatDouble(res[r][c]),
+                                  style: GoogleFonts.outfit(
+                                    fontSize: cCount > 3 ? 11 : 13,
+                                    color: primaryText.withValues(alpha: 0.9),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -829,7 +834,7 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
             Text(
               ']',
               style: GoogleFonts.outfit(
-                fontSize: rCount * 35.0,
+                fontSize: rCount == 1 ? 44 : (rCount == 2 ? 80 : (rCount == 3 ? 116 : 152)),
                 fontWeight: FontWeight.w200,
                 color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.25),
               ),
@@ -882,10 +887,6 @@ class _MatrixScreenState extends State<MatrixScreen> with SingleTickerProviderSt
       ),
     );
   }
-
-  // ==========================================
-  // SECCIÓN DE OPERACIONES VECTORIALES (2D y 3D)
-  // ==========================================
 
   Widget _buildVectorSection(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

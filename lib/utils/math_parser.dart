@@ -209,7 +209,6 @@ class MathParser {
 
   /// Convierte de infijo a posfijo usando el algoritmo Shunting-Yard con auto-balanceo de paréntesis.
   static List<Token> infixToPostfix(List<Token> tokens) {
-    // Auto-balancear paréntesis desequilibrados al final (ej. sin(30 -> sin(30))
     int openCount = 0;
     int closeCount = 0;
     for (final t in tokens) {
@@ -304,138 +303,197 @@ class MathParser {
     return outputQueue;
   }
 
+  /// Convierte una expresión en notación posfija (RPN) para rápida evaluación posterior.
+  static List<Token> parseToPostfix(String expression) {
+    final tokens = tokenize(expression);
+    final implicit = insertImplicitMultiplication(tokens);
+    final parsed = identifyUnaryOperators(implicit);
+    return infixToPostfix(parsed);
+  }
+
   /// Evalúa una lista en notación posfija (RPN) y devuelve el valor.
-  static double evaluatePostfix(List<Token> postfix, String angleMode, {double xVal = 0.0, double yVal = 0.0}) {
+  static double evaluatePostfix(
+    List<Token> postfix,
+    String angleMode, {
+    double xVal = 0.0,
+    double yVal = 0.0,
+    double? xValue,
+    bool quietMode = false,
+  }) {
+    final double actualX = xValue ?? xVal;
     final List<double> stack = [];
 
-    for (final token in postfix) {
-      if (token.type == TokenType.number) {
-        stack.add(token.value as double);
-      } else if (token.type == TokenType.constant) {
-        if (token.value == 'pi') {
-          stack.add(math.pi);
-        } else if (token.value == 'e') {
-          stack.add(math.e);
-        }
-      } else if (token.type == TokenType.variable) {
-        if (token.value == 'y') {
-          stack.add(yVal);
-        } else {
-          stack.add(xVal);
-        }
-      } else if (token.type == TokenType.unaryMinus) {
-        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
-        final val = stack.removeLast();
-        stack.add(-val);
-      } else if (token.type == TokenType.unaryPlus) {
-        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
-      } else if (token.type == TokenType.operator) {
-        if (token.value == '!') {
+    try {
+      for (final token in postfix) {
+        if (token.type == TokenType.number) {
+          stack.add(token.value as double);
+        } else if (token.type == TokenType.constant) {
+          if (token.value == 'pi') {
+            stack.add(math.pi);
+          } else if (token.value == 'e') {
+            stack.add(math.e);
+          }
+        } else if (token.type == TokenType.variable) {
+          if (token.value == 'y') {
+            stack.add(yVal);
+          } else {
+            stack.add(actualX);
+          }
+        } else if (token.type == TokenType.unaryMinus) {
           if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
           final val = stack.removeLast();
-          stack.add(mathFactorial(val));
-        } else {
-          if (stack.length < 2) throw const FormatException('Sintaxis inválida');
-          final b = stack.removeLast();
-          final a = stack.removeLast();
+          stack.add(-val);
+        } else if (token.type == TokenType.unaryPlus) {
+          if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
+        } else if (token.type == TokenType.operator) {
+          if (token.value == '!') {
+            if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
+            final val = stack.removeLast();
+            stack.add(mathFactorial(val));
+          } else {
+            if (stack.length < 2) throw const FormatException('Sintaxis inválida');
+            final b = stack.removeLast();
+            final a = stack.removeLast();
+
+            switch (token.value) {
+              case '+': stack.add(a + b); break;
+              case '-': stack.add(a - b); break;
+              case '*': stack.add(a * b); break;
+              case '/':
+                if (b == 0) {
+                  if (quietMode) return double.nan;
+                  throw const FormatException('División / 0');
+                }
+                stack.add(a / b);
+                break;
+              case '^':
+                final res = math.pow(a, b).toDouble();
+                if (res.isNaN || res.isInfinite) {
+                  if (quietMode) return double.nan;
+                }
+                stack.add(res);
+                break;
+              case '%':
+                if (b == 0) {
+                  if (quietMode) return double.nan;
+                  throw const FormatException('División / 0');
+                }
+                stack.add(a % b);
+                break;
+              default: throw const FormatException('Operador inválido');
+            }
+          }
+        } else if (token.type == TokenType.function) {
+          if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
+          final val = stack.removeLast();
 
           switch (token.value) {
-            case '+': stack.add(a + b); break;
-            case '-': stack.add(a - b); break;
-            case '*': stack.add(a * b); break;
-            case '/':
-              if (b == 0) throw const FormatException('División / 0');
-              stack.add(a / b);
+            case 'sin':
+              final angle = angleMode == 'DEG' ? degToRad(val) : val;
+              stack.add(math.sin(angle));
               break;
-            case '^': stack.add(math.pow(a, b).toDouble()); break;
-            case '%': stack.add(a % b); break;
-            default: throw const FormatException('Operador inválido');
+            case 'cos':
+              final angle = angleMode == 'DEG' ? degToRad(val) : val;
+              final res = math.cos(angle);
+              stack.add(res.abs() < 1e-14 ? 0 : res);
+              break;
+            case 'tan':
+              if (angleMode == 'DEG' && (val % 180).abs() == 90) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Tan indefinida');
+              }
+              final angle = angleMode == 'DEG' ? degToRad(val) : val;
+              final res = math.tan(angle);
+              if (res.abs() > 1e14) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Tan indefinida');
+              }
+              stack.add(res.abs() < 1e-14 ? 0 : res);
+              break;
+            case 'asin':
+              if (val < -1 || val > 1) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err [-1, 1]');
+              }
+              final res = math.asin(val);
+              stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
+              break;
+            case 'acos':
+              if (val < -1 || val > 1) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err [-1, 1]');
+              }
+              final res = math.acos(val);
+              stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
+              break;
+            case 'atan':
+              final res = math.atan(val);
+              stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
+              break;
+            case 'sinh':
+              stack.add((math.exp(val) - math.exp(-val)) / 2);
+              break;
+            case 'cosh':
+              stack.add((math.exp(val) + math.exp(-val)) / 2);
+              break;
+            case 'tanh':
+              final e1 = math.exp(val);
+              final e2 = math.exp(-val);
+              stack.add((e1 - e2) / (e1 + e2));
+              break;
+            case 'ln':
+              if (val <= 0) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err (>0)');
+              }
+              stack.add(math.log(val));
+              break;
+            case 'log':
+              if (val <= 0) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err (>0)');
+              }
+              stack.add(math.log(val) / math.ln10);
+              break;
+            case 'log2':
+              if (val <= 0) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err (>0)');
+              }
+              stack.add(math.log(val) / math.ln2);
+              break;
+            case 'sqrt':
+              if (val < 0) {
+                if (quietMode) return double.nan;
+                throw const FormatException('Dom Err (>=0)');
+              }
+              stack.add(math.sqrt(val));
+              break;
+            case 'cbrt':
+              stack.add(val < 0 ? -math.pow(-val, 1 / 3).toDouble() : math.pow(val, 1 / 3).toDouble());
+              break;
+            case 'abs':
+              stack.add(val.abs());
+              break;
+            case 'exp':
+              stack.add(math.exp(val));
+              break;
+            default:
+              throw const FormatException('Función inválida');
           }
         }
-      } else if (token.type == TokenType.function) {
-        if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
-        final val = stack.removeLast();
-
-        switch (token.value) {
-          case 'sin':
-            final angle = angleMode == 'DEG' ? degToRad(val) : val;
-            stack.add(math.sin(angle));
-            break;
-          case 'cos':
-            final angle = angleMode == 'DEG' ? degToRad(val) : val;
-            final res = math.cos(angle);
-            stack.add(res.abs() < 1e-14 ? 0 : res);
-            break;
-          case 'tan':
-            if (angleMode == 'DEG' && (val % 180).abs() == 90) {
-              throw const FormatException('Tan indefinida');
-            }
-            final angle = angleMode == 'DEG' ? degToRad(val) : val;
-            final res = math.tan(angle);
-            if (res.abs() > 1e14) throw const FormatException('Tan indefinida');
-            stack.add(res.abs() < 1e-14 ? 0 : res);
-            break;
-          case 'asin':
-            if (val < -1 || val > 1) throw const FormatException('Dom Err [-1, 1]');
-            final res = math.asin(val);
-            stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
-            break;
-          case 'acos':
-            if (val < -1 || val > 1) throw const FormatException('Dom Err [-1, 1]');
-            final res = math.acos(val);
-            stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
-            break;
-          case 'atan':
-            final res = math.atan(val);
-            stack.add(angleMode == 'DEG' ? radToDeg(res) : res);
-            break;
-          case 'sinh':
-            stack.add((math.exp(val) - math.exp(-val)) / 2);
-            break;
-          case 'cosh':
-            stack.add((math.exp(val) + math.exp(-val)) / 2);
-            break;
-          case 'tanh':
-            final e1 = math.exp(val);
-            final e2 = math.exp(-val);
-            stack.add((e1 - e2) / (e1 + e2));
-            break;
-          case 'ln':
-            if (val <= 0) throw const FormatException('Dom Err (>0)');
-            stack.add(math.log(val));
-            break;
-          case 'log':
-            if (val <= 0) throw const FormatException('Dom Err (>0)');
-            stack.add(math.log(val) / math.ln10);
-            break;
-          case 'log2':
-            if (val <= 0) throw const FormatException('Dom Err (>0)');
-            stack.add(math.log(val) / math.ln2);
-            break;
-          case 'sqrt':
-            if (val < 0) throw const FormatException('Dom Err (>=0)');
-            stack.add(math.sqrt(val));
-            break;
-          case 'cbrt':
-            stack.add(val < 0 ? -math.pow(-val, 1 / 3).toDouble() : math.pow(val, 1 / 3).toDouble());
-            break;
-          case 'abs':
-            stack.add(val.abs());
-            break;
-          case 'exp':
-            stack.add(math.exp(val));
-            break;
-          default:
-            throw const FormatException('Función inválida');
-        }
       }
-    }
 
-    if (stack.length != 1) {
-      throw const FormatException('Sintaxis inválida');
-    }
+      if (stack.length != 1) {
+        if (quietMode) return double.nan;
+        throw const FormatException('Sintaxis inválida');
+      }
 
-    return stack.first;
+      return stack.first;
+    } catch (_) {
+      if (quietMode) return double.nan;
+      rethrow;
+    }
   }
 
   static double degToRad(double deg) => deg * math.pi / 180;
@@ -454,8 +512,8 @@ class MathParser {
   }
 
   /// Evalúa una expresión estándar directamente desde una cadena de texto.
-  static double eval(String expression, String angleMode) {
-    return evalWithXY(expression, 0.0, 0.0, angleMode);
+  static double eval(String expression, String angleMode, {double? xValue}) {
+    return evalWithXY(expression, xValue ?? 0.0, 0.0, angleMode);
   }
 
   /// Evalúa una expresión en función de la variable x.

@@ -684,6 +684,13 @@ class CalculatorState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void importKFromCalculator() {
+    final double? val = double.tryParse(inputText.replaceAll(',', ''));
+    if (val != null) {
+      scalarK = val;
+      notifyListeners();
+    }
+  }
   void sendResultToCalculator() {
     double? targetVal;
     if (scalarResult != null) {
@@ -944,6 +951,15 @@ class CalculatorState extends ChangeNotifier {
     }
   }
 
+  void _addHistoryItem(HistoryItem item) {
+    historyList.insert(0, item);
+    if (historyList.length > 50) {
+      historyList.removeLast();
+    }
+    _saveHistoryToPrefs();
+    notifyListeners();
+  }
+
   void addGenericHistory(String type, String expression, String result, {double? numericResult}) {
     final item = HistoryItem(
       type: type,
@@ -952,12 +968,7 @@ class CalculatorState extends ChangeNotifier {
       numericResult: numericResult,
       timestamp: DateTime.now().millisecondsSinceEpoch,
     );
-    historyList.insert(0, item);
-    if (historyList.length > 50) {
-      historyList.removeLast();
-    }
-    _saveHistoryToPrefs();
-    notifyListeners();
+    _addHistoryItem(item);
   }
 
   void clearHistory() {
@@ -980,6 +991,54 @@ class CalculatorState extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  void addBusinessHistoryItem({
+    required String title,
+    required String expression,
+    required String result,
+    double? numericResult,
+  }) {
+    _addHistoryItem(
+      HistoryItem(
+        type: 'business',
+        expression: '$title: $expression =',
+        result: result,
+        numericResult: numericResult,
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  void addGraphHistoryItem({
+    required String expression,
+    required String result,
+  }) {
+    _addHistoryItem(
+      HistoryItem(
+        type: 'graph',
+        expression: 'f(x) = $expression',
+        result: result,
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  void addAccountingHistoryItem({
+    required String title,
+    required String expression,
+    required String result,
+    double? numericResult,
+  }) {
+    _addHistoryItem(
+      HistoryItem(
+        type: 'accounting',
+        expression: '$title: $expression =',
+        result: result,
+        numericResult: numericResult,
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   // ==========================================

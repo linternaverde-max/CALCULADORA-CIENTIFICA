@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/calculator_state.dart';
+import '../utils/app_config.dart';
+import '../utils/theme_manager.dart';
 import 'scientific_screen.dart';
 import 'matrix_screen.dart';
 import 'financial_screen.dart';
@@ -21,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late TabController _tabController;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedDesktopRightPanel = 0; // 0 para Historial, 1 para Manual
+  int _selectedDesktopTool = 0;
 
   final List<Map<String, dynamic>> _layers = [
     {
@@ -342,96 +345,113 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 child: Icon(Icons.menu, color: primaryText, size: 20),
               ),
             ),
-            Text(
-              'Calculadora ',
-              style: GoogleFonts.outfit(
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                color: primaryText,
-              ),
-            ),
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
-              ).createShader(bounds),
-              child: Text(
-                'Multicapa 5D',
-                style: GoogleFonts.outfit(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const Spacer(),
-            // BOTÓN ACCESO DIRECTO AL MANUAL DE CAPA
-            InkWell(
-              onTap: () {
-                if (MediaQuery.of(context).size.width >= 1000) {
-                  setState(() => _selectedDesktopRightPanel = 1);
-                } else {
-                  _showLayerManualModal();
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-                ),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.menu_book, color: Color(0xFFC084FC), size: 16),
-                    const SizedBox(width: 6),
                     Text(
-                      '📖 Manual',
+                      'Calculadora ',
                       style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w400,
                         color: primaryText,
                       ),
                     ),
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
+                      ).createShader(bounds),
+                      child: Text(
+                        'Multicapa 5D',
+                        style: GoogleFonts.outfit(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            // BOTÓN CONECTOR DE CAPAS PROMINENTE
-            InkWell(
-              onTap: _showLayerSelectorModal,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: (currentLayer['color'] as Color).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: (currentLayer['color'] as Color).withValues(alpha: 0.4), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (currentLayer['color'] as Color).withValues(alpha: 0.2),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Icon(currentLayer['icon'] as IconData, color: currentLayer['color'] as Color, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      currentLayer['title'] as String,
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: currentLayer['color'] as Color,
+            const SizedBox(width: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      if (MediaQuery.of(context).size.width >= 1000) {
+                        setState(() => _selectedDesktopRightPanel = 1);
+                      } else {
+                        _showLayerManualModal();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.menu_book, color: Color(0xFFC084FC), size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            '📖 Manual',
+                            style: GoogleFonts.outfit(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: primaryText,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.unfold_more, color: currentLayer['color'] as Color, size: 16),
-                  ],
-                ),
+                  ),
+                  InkWell(
+                    onTap: _showLayerSelectorModal,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: (currentLayer['color'] as Color).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: (currentLayer['color'] as Color).withValues(alpha: 0.4), width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (currentLayer['color'] as Color).withValues(alpha: 0.2),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(currentLayer['icon'] as IconData, color: currentLayer['color'] as Color, size: 18),
+                          const SizedBox(width: 8),
+                          Text(
+                            currentLayer['title'] as String,
+                            style: GoogleFonts.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: currentLayer['color'] as Color,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.unfold_more, color: currentLayer['color'] as Color, size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -466,7 +486,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               const SizedBox(height: 12),
               Expanded(
                 child: _selectedDesktopRightPanel == 0
-                    ? HistoryScreen(state: _state)
+                    ? HistoryScreen(
+                        state: _state,
+                        onTabChangeRequested: (type) {
+                          if (type == 'sci') _state.setActiveLayer(0);
+                          else if (type == 'matrix' || type == 'vector') _state.setActiveLayer(1);
+                          else if (type == 'financial' || type == 'business' || type == 'accounting') _state.setActiveLayer(2);
+                          else if (type == 'physics') _state.setActiveLayer(3);
+                          else if (type == 'grapher' || type == 'graph') _state.setActiveLayer(4);
+                        },
+                      )
                     : ManualScreen(initialLayerIndex: _state.activeLayer),
               ),
             ],
@@ -613,54 +642,67 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Widget _buildDrawer(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final themeManager = ThemeManager();
+
     return Drawer(
       backgroundColor: isDark ? const Color(0xFF0F0C1B) : const Color(0xFFF3F4F6),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
-                    ).createShader(bounds),
-                    child: Text(
-                      'Navegación de 5 Capas',
-                      style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFFC084FC), Color(0xFF6366F1)],
+                      ).createShader(bounds),
+                      child: Text(
+                        'Suite Multicapa 5D',
+                        style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Selecciona la herramienta deseada', style: GoogleFonts.outfit(fontSize: 12, color: isDark ? Colors.white38 : Colors.black45)),
-                ],
+                    const SizedBox(height: 4),
+                    Text('Selecciona la herramienta deseada', style: GoogleFonts.outfit(fontSize: 12, color: isDark ? Colors.white38 : Colors.black45)),
+                  ],
+                ),
               ),
-            ),
-            Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
-            ...List.generate(_layers.length, (idx) {
-              final layer = _layers[idx];
-              final isSelected = _state.activeLayer == idx;
-              return ListTile(
-                leading: Icon(layer['icon'] as IconData, color: layer['color'] as Color),
-                title: Text(layer['title'] as String, style: GoogleFonts.outfit(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? layer['color'] as Color : (isDark ? Colors.white : Colors.black87))),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
+              ...List.generate(_layers.length, (idx) {
+                final layer = _layers[idx];
+                final isSelected = _state.activeLayer == idx;
+                return ListTile(
+                  leading: Icon(layer['icon'] as IconData, color: layer['color'] as Color),
+                  title: Text(layer['title'] as String, style: GoogleFonts.outfit(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? layer['color'] as Color : (isDark ? Colors.white : Colors.black87))),
+                  onTap: () {
+                    _state.setActiveLayer(idx);
+                    Navigator.of(context).pop();
+                  },
+                );
+              }),
+              const SizedBox(height: 12),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.brightness_6, color: Color(0xFFC084FC)),
+                title: Text('Alternar Tema', style: GoogleFonts.outfit(fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
                 onTap: () {
-                  _state.setActiveLayer(idx);
-                  Navigator.of(context).pop();
+                  themeManager.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
                 },
-              );
-            }),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Text(
-                'Calculadora Científica Potente 5D\nVersión 2.0.0',
-                style: GoogleFonts.outfit(fontSize: 11, color: isDark ? Colors.white24 : Colors.black38),
-                textAlign: TextAlign.center,
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Text(
+                  'Calculadora Científica Potente 5D\nVersión 2.0.0',
+                  style: GoogleFonts.outfit(fontSize: 11, color: isDark ? Colors.white24 : Colors.black38),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -86,14 +86,6 @@ class _ManualScreenState extends State<ManualScreen> {
         {'type': 'example', 'expr': 'V = I · R, P = V · I', 'res': 'Ley de Ohm', 'desc': 'Voltaje, corriente, resistencia y potencia disipada.'},
         {'type': 'example', 'expr': 'Fuerza Electrostática', 'res': 'Ley de Coulomb', 'desc': 'Fuerza entre cargas puntuales F = kₑ |q₁q₂| / r².'},
         {'type': 'example', 'expr': 'Fuerza Magnética', 'res': 'Campo Magnético', 'desc': 'Fuerza sobre carga en movimiento F = |q|vB sin(θ).'},
-        {'type': 'subtitle', 'text': 'Nota y Glosario de Iniciales de Unidades de Medida (SI):'},
-        {'type': 'info', 'text': 'Significados de las abreviaturas empleadas en las entradas, procesos y resultados:'},
-        {'type': 'example', 'expr': 'm / s', 'res': 'Metro / Segundo', 'desc': 'Distancia (m) y Tiempo (s) - Magnitudes fundamentales SI.'},
-        {'type': 'example', 'expr': 'kg / m/s / m/s²', 'res': 'Masa / Vel. / Aceleración', 'desc': 'Kilogramo (kg), Metros por segundo (m/s) y Aceleración (m/s²).'},
-        {'type': 'example', 'expr': 'N / J / W', 'res': 'Newton / Joule / Watt', 'desc': 'Fuerza (1 N = 1 kg·m/s²), Trabajo/Energía (1 J = 1 N·m), Potencia (1 W = 1 J/s).'},
-        {'type': 'example', 'expr': 'V / A / Ω', 'res': 'Voltio / Amperio / Ohmio', 'desc': 'Voltaje (1 V = 1 W/A), Corriente (1 A = 1 C/s), Resistencia (1 Ω = 1 V/A).'},
-        {'type': 'example', 'expr': 'C / N/C / T / F', 'res': 'Coulomb / Campo / Tesla / Faradio', 'desc': 'Carga (C), Campo Eléctrico (N/C = V/m), Campo Magnético (T) y Capacitancia (F = C/V).'},
-        {'type': 'example', 'expr': 'kg·m/s / deg (°)', 'res': 'Momento / Grados', 'desc': 'Cantidad de movimiento (kg·m/s) y Ángulo sexagesimal (180° = π rad).'},
       ]
     },
     {
@@ -106,7 +98,6 @@ class _ManualScreenState extends State<ManualScreen> {
         {'type': 'example', 'expr': 'f₁(x), f₂(x), f₃(x)', 'res': 'Multi-Función 2D', 'desc': 'Trazado simultáneo de hasta 3 funciones con código de color.'},
         {'type': 'example', 'expr': 'z = f(x, y)', 'res': 'Superficies 3D', 'desc': 'Graficación de cualquier función 3D con rotación interactiva en pantalla.'},
         {'type': 'example', 'expr': 'Analizador de Raíces 3D', 'res': 'Raíces Reales y Complejas', 'desc': 'Detecta raíces reales en el plano z = 0 e identifica la existencia de soluciones complejas/imaginarias en ℂ.'},
-        {'type': 'example', 'expr': 'Pan, Zoom & Trazador', 'res': 'Inspección', 'desc': 'Arrastra la pantalla para rotar en 3D o moverte en 2D e inspeccionar coordenadas.'},
       ]
     }
   ];
@@ -123,7 +114,7 @@ class _ManualScreenState extends State<ManualScreen> {
       'C2: Matricial',
       'C3: Financiera',
       'C4: Física',
-      'C5: Graficadora 3D',
+      'C5: Graficadora',
     ];
 
     return Column(
@@ -143,7 +134,6 @@ class _ManualScreenState extends State<ManualScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        // Barra de Filtros Rápidos por Capa
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
