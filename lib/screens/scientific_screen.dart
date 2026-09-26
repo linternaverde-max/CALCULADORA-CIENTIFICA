@@ -323,13 +323,14 @@ class _ScientificScreenState extends State<ScientificScreen> {
             ],
           ),
         ),
-        // Fila 8: ±, 0, .
+        // Fila 8: ±, 0, ., mod
         Expanded(
           child: Row(
             children: [
               CalcButton(text: '±', onTap: () => state.handleToggleSign()),
-              CalcButton(text: '0', flex: 3, onTap: () => state.handleValInput('0')),
+              CalcButton(text: '0', flex: 2, onTap: () => state.handleValInput('0')),
               CalcButton(text: '.', onTap: () => state.handleDecimalPoint()),
+              CalcButton(text: 'mod', type: ButtonType.scientific, onTap: () => state.handleValInput('mod')),
             ],
           ),
         ),

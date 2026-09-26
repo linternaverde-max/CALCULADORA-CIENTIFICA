@@ -36,11 +36,12 @@ class MathParser {
     '-': OperatorProperties(2, true),
     '*': OperatorProperties(3, true),
     '/': OperatorProperties(3, true),
-    '%': OperatorProperties(3, true),
+    'mod': OperatorProperties(3, true),
     'UNARY_MINUS': OperatorProperties(5, false),
     'UNARY_PLUS': OperatorProperties(5, false),
     '^': OperatorProperties(6, false),
     '!': OperatorProperties(7, true),
+    '%': OperatorProperties(7, true),
   };
 
   /// Tokeniza la expresión en una lista de tokens.
@@ -85,7 +86,14 @@ class MathParser {
         continue;
       }
 
-      // Operadores de un caracter
+      // Operador de módulo textual mod / MOD
+      if (str.startsWith('mod', i) || str.startsWith('MOD', i)) {
+        tokens.add(Token(type: TokenType.operator, value: 'mod', raw: str.substring(i, i + 3)));
+        i += 3;
+        continue;
+      }
+
+      // Operadores de un caracter (incluyendo % como porcentaje tradicional)
       if (RegExp(r'[\+\-\*\/\^\%\!]').hasMatch(char)) {
         tokens.add(Token(type: TokenType.operator, value: char, raw: char));
         i++;
@@ -107,7 +115,7 @@ class MathParser {
         continue;
       }
 
-      // Funciones científicas (orden de longitud descendente para evitar ambigüedades)
+      // Funciones científicas
       var matchedFunc = false;
       final funcs = [
         'arcsin', 'arccos', 'arctan',
@@ -120,7 +128,6 @@ class MathParser {
 
       for (final f in funcs) {
         if (str.startsWith(f, i)) {
-          // Mapear nombres alternativos
           String normFunc = f;
           if (f == 'arcsin') normFunc = 'asin';
           if (f == 'arccos') normFunc = 'acos';
@@ -155,7 +162,6 @@ class MathParser {
   }
 
   /// Inserta operadores de multiplicación implícitos.
-  /// Ej. 2x -> 2 * x, 2pi -> 2 * pi, 2(3+4) -> 2 * (3+4), x sin(x) -> x * sin(x)
   static List<Token> insertImplicitMultiplication(List<Token> tokens) {
     final List<Token> result = [];
     for (int i = 0; i < tokens.length; i++) {
@@ -168,7 +174,7 @@ class MathParser {
             curr.type == TokenType.constant ||
             curr.type == TokenType.variable ||
             curr.type == TokenType.rightParen ||
-            (curr.type == TokenType.operator && curr.value == '!');
+            (curr.type == TokenType.operator && (curr.value == '!' || curr.value == '%'));
 
         final isNextTerm = next.type == TokenType.number ||
             next.type == TokenType.constant ||
@@ -193,7 +199,7 @@ class MathParser {
         final prev = i > 0 ? tokens[i - 1] : null;
         final isUnary = prev == null ||
             prev.type == TokenType.leftParen ||
-            (prev.type == TokenType.operator && prev.value != '!');
+            (prev.type == TokenType.operator && prev.value != '!' && prev.value != '%');
 
         if (isUnary) {
           final unaryType = token.value == '-' ? TokenType.unaryMinus : TokenType.unaryPlus;
@@ -232,7 +238,7 @@ class MathParser {
         outputQueue.add(token);
       } else if (token.type == TokenType.function) {
         operatorStack.add(token);
-      } else if (token.type == TokenType.operator && token.value == '!') {
+      } else if (token.type == TokenType.operator && (token.value == '!' || token.value == '%')) {
         outputQueue.add(token);
       } else if (token.type == TokenType.operator ||
           token.type == TokenType.unaryMinus ||
@@ -324,7 +330,9 @@ class MathParser {
     final List<double> stack = [];
 
     try {
-      for (final token in postfix) {
+      for (int tokenIdx = 0; tokenIdx < postfix.length; tokenIdx++) {
+        final token = postfix[tokenIdx];
+
         if (token.type == TokenType.number) {
           stack.add(token.value as double);
         } else if (token.type == TokenType.constant) {
@@ -350,6 +358,25 @@ class MathParser {
             if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
             final val = stack.removeLast();
             stack.add(mathFactorial(val));
+          } else if (token.value == '%') {
+            // Porcentaje tradicional de calculadora básica
+            if (stack.isEmpty) throw const FormatException('Sintaxis inválida');
+            final b = stack.removeLast();
+            if (stack.isNotEmpty && (tokenIdx + 1 < postfix.length)) {
+              final nextOp = postfix[tokenIdx + 1];
+              if (nextOp.type == TokenType.operator && (nextOp.value == '+' || nextOp.value == '-')) {
+                final a = stack.removeLast();
+                final pctVal = a * (b / 100.0);
+                if (nextOp.value == '+') {
+                  stack.add(a + pctVal);
+                } else {
+                  stack.add(a - pctVal);
+                }
+                tokenIdx++; // Consumir el operador binario + o -
+                continue;
+              }
+            }
+            stack.add(b / 100.0);
           } else {
             if (stack.length < 2) throw const FormatException('Sintaxis inválida');
             final b = stack.removeLast();
@@ -366,19 +393,19 @@ class MathParser {
                 }
                 stack.add(a / b);
                 break;
+              case 'mod':
+                if (b == 0) {
+                  if (quietMode) return double.nan;
+                  throw const FormatException('División / 0 en mod');
+                }
+                stack.add(a % b);
+                break;
               case '^':
                 final res = math.pow(a, b).toDouble();
                 if (res.isNaN || res.isInfinite) {
                   if (quietMode) return double.nan;
                 }
                 stack.add(res);
-                break;
-              case '%':
-                if (b == 0) {
-                  if (quietMode) return double.nan;
-                  throw const FormatException('División / 0');
-                }
-                stack.add(a % b);
                 break;
               default: throw const FormatException('Operador inválido');
             }

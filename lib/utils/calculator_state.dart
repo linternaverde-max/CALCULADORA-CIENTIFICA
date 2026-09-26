@@ -320,6 +320,7 @@ class CalculatorState extends ChangeNotifier {
       {'raw': 'log10', 'nice': 'log'},
       {'raw': 'log', 'nice': 'log'},
       {'raw': 'pi', 'nice': 'π'},
+      {'raw': 'mod', 'nice': ' mod '},
       {'raw': '*', 'nice': ' × '},
       {'raw': '/', 'nice': ' ÷ '},
       {'raw': '+', 'nice': ' + '},

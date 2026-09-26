@@ -13,6 +13,17 @@ void main() {
       expect(MathParser.eval('cosh(0)', 'RAD'), closeTo(1.0, 1e-5));
       expect(MathParser.eval('5!', 'DEG'), equals(120.0));
       expect(MathParser.eval('sqrt(16)', 'DEG'), equals(4.0));
+
+      // Test Porcentaje Tradicional (%)
+      expect(MathParser.eval('200 + 15%', 'DEG'), equals(230.0));
+      expect(MathParser.eval('200 - 15%', 'DEG'), equals(170.0));
+      expect(MathParser.eval('200 * 15%', 'DEG'), equals(30.0));
+      expect(MathParser.eval('200 / 15%', 'DEG'), closeTo(1333.33333, 1e-4));
+      expect(MathParser.eval('50%', 'DEG'), equals(0.5));
+
+      // Test Operador Módulo (mod)
+      expect(MathParser.eval('10 mod 3', 'DEG'), equals(1.0));
+      expect(MathParser.eval('14 MOD 5', 'DEG'), equals(4.0));
     });
 
     test('Evaluación con variable x (para Graficadora)', () {

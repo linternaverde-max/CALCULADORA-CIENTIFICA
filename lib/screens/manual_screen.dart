@@ -38,8 +38,8 @@ class _ManualScreenState extends State<ManualScreen> {
         {'type': 'subtitle', 'text': 'Logaritmos, Raíces y Factorial:'},
         {'type': 'example', 'expr': 'ln(x), log(x), log2(x)', 'res': 'Logaritmos', 'desc': 'Natural (base e), común (base 10) y base 2.'},
         {'type': 'example', 'expr': 'sqrt(x), cbrt(x), x^y', 'res': 'Exponenciales', 'desc': 'Raíz cuadrada, cúbica y potencias.'},
-        {'type': 'example', 'expr': '5!', 'res': '120.0', 'desc': 'Factorial entero (5 × 4 × 3 × 2 × 1)'},
-        {'type': 'warning', 'text': 'Operador de Módulo (%):\nCalcula el residuo de una división entera (Ej: 10 % 3 = 1.0). Para porcentajes usa multiplicación.'},
+        {'type': 'example', 'expr': '200 + 15%', 'res': '230.0', 'desc': 'Porcentaje Tradicional (%): Calcula 15% de 200 (30) y lo suma.'},
+        {'type': 'example', 'expr': '10 mod 3', 'res': '1.0', 'desc': 'Operador Módulo (mod): Calcula el residuo de división entera.'},
       ]
     },
     {
